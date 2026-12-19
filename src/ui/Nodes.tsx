@@ -6,13 +6,13 @@ import { STATIONS, StationDefs } from './stations'
 // land = landscape (columns either side of the bay), port = portrait (compact grid above the dialogue).
 type Node = { id: 'EVENTS' | Drawer; land: [number, number]; port: [number, number] }
 const NODES: Node[] = [
-  { id: 'EVENTS', land: [0, 0.68], port: [0, 0.74] },
-  { id: 'COMPETITIONS', land: [-0.85, 0.58], port: [-0.5, 0.4] },
-  { id: 'SPONSORS', land: [0.85, 0.58], port: [0.5, 0.4] },
-  { id: 'GALLERY', land: [-0.85, 0.0], port: [-0.5, 0.11] },
-  { id: 'CONTACT', land: [0.85, 0.0], port: [0.5, 0.11] },
-  { id: 'ABOUT', land: [-0.85, -0.58], port: [-0.5, -0.17] },
-  { id: 'HOSPITALITY', land: [0.85, -0.58], port: [0.5, -0.17] },
+  { id: 'EVENTS', land: [0, 0.68], port: [0, 0.76] },
+  { id: 'COMPETITIONS', land: [-0.85, 0.58], port: [-0.62, 0.47] },
+  { id: 'SPONSORS', land: [0.85, 0.58], port: [0.62, 0.47] },
+  { id: 'GALLERY', land: [-0.85, 0.0], port: [-0.62, 0.12] },
+  { id: 'CONTACT', land: [0.85, 0.0], port: [0.62, 0.12] },
+  { id: 'ABOUT', land: [-0.85, -0.58], port: [-0.62, -0.24] },
+  { id: 'HOSPITALITY', land: [0.85, -0.58], port: [0.62, -0.24] },
 ]
 
 export default function Nodes() {

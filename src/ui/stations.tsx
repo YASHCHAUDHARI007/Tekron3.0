@@ -173,9 +173,9 @@ function Gallery() {
       <FaceR y0={-1.6} y1={1.6} x={2} z0={0.9} z1={1.2} f={GOLD} />
       <ellipse cx={P(0, 0, 2)[0]} cy={P(0, 0, 2)[1]} rx="16" ry="9" fill="#06103a" stroke={CYAN} strokeWidth="1" />
       <path d={`M${P(0, 0, 2)[0] - 14},${P(0, 0, 2)[1]}L${P(0, 0, 2)[0] - 22},${P(0, 0, 2)[1] - 52}H${P(0, 0, 2)[0] + 22}L${P(0, 0, 2)[0] + 14},${P(0, 0, 2)[1]}Z`} fill="url(#beam)" opacity=".55" />
-      <g transform={planeX(-3.2, -0.6, 3.6)} filter="url(#stGlow)"><g className="st-bob2" style={{ animationDelay: '-1.1s' }}><Frame w={2.8} h={2.1} c={CYAN} /></g></g>
-      <g transform={planeY(2.2, 0.6, 4.2)} filter="url(#stGlow)"><g className="st-bob2" style={{ animationDelay: '-2.3s' }}><Frame w={2.6} h={2} c={GOLD} /></g></g>
-      <g transform={planeX(-1.2, -0.4, 6.6)} filter="url(#stGlow)"><g className="st-bob2"><Frame w={3.4} h={2.5} c="#fff" /></g></g>
+      <g transform={planeX(-3.2, -0.6, 3.2)} filter="url(#stGlow)"><g className="st-bob2" style={{ animationDelay: '-1.1s' }}><Frame w={2.8} h={2.1} c={CYAN} /></g></g>
+      <g transform={planeY(2.2, 0.6, 3.8)} filter="url(#stGlow)"><g className="st-bob2" style={{ animationDelay: '-2.3s' }}><Frame w={2.6} h={2} c={GOLD} /></g></g>
+      <g transform={planeX(-1.2, -0.4, 5.6)} filter="url(#stGlow)"><g className="st-bob2"><Frame w={3.4} h={2.5} c="#fff" /></g></g>
     </>
   )
 }

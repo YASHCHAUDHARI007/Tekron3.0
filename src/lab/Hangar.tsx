@@ -227,14 +227,14 @@ void main(){
   vec2 p = vUv * 2.0 - 1.0; float r = length(p); float a = atan(p.y, p.x);
   if (r > 1.0) discard;
   float d = 0.18 / max(r, 0.02);                      // depth along the tunnel
-  float ring = abs(fract(d * 1.4 - uTime * 0.18) - 0.5);
+  float ring = abs(fract(d * 3.0 - uTime * 0.25) - 0.5);
   float spoke = abs(fract(a * 14.0 / 6.2831) - 0.5);
   float w = min(fwidth(d) * 1.2, 0.05) + 0.01;
   float grid = smoothstep(0.03 + w, 0.0, 0.5 - ring);
   float sp = smoothstep(0.035, 0.0, 0.5 - spoke);
   float fade = smoothstep(0.05, 0.6, r) * (1.0 - smoothstep(0.7, 1.0, r) * 0.6);
   vec3 col = vec3(0.001, 0.002, 0.009) + vec3(0.004, 0.012, 0.03) * r;
-  col += vec3(0.1, 0.55, 0.85) * (grid * 0.22 + sp * 0.14) * fade;
+  col += vec3(0.1, 0.55, 0.85) * (grid * 0.3 + sp * 0.16) * fade;
   col += vec3(1.0, 0.5, 0.15) * smoothstep(0.08, 0.0, r) * 0.25;
   vec2 g = vUv * 60.0; vec2 q = floor(g); float st = step(0.97, h(q)) * smoothstep(0.22, 0.0, length(fract(g) - 0.5)); col += st * vec3(0.6, 0.8, 1.0) * (0.25 + 0.5 * h(q + 3.0)) * smoothstep(0.1, 0.5, r);
   col *= 1.0 - smoothstep(0.82, 1.0, r) * 0.7;        // darker toward the lip: it reads as deep
