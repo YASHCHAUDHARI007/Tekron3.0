@@ -6,6 +6,7 @@ import AvatarPicker from './ui/AvatarPicker'
 import PhaseNav from './ui/PhaseNav'
 
 const Hub = lazy(() => import('./scenes/hub/Hub'))
+const Cockpit = lazy(() => import('./scenes/cockpit/Cockpit'))
 
 export default function App() {
   const view = useGame((s) => s.view)
@@ -22,10 +23,13 @@ export default function App() {
           <WarpCanvas {...(view === 'avatar' ? { glow: accent, speed: 0.1 } : {})} />
         </div>
       )}
-      <Suspense fallback={null}>{view === 'hub' && <Hub />}</Suspense>
+      <Suspense fallback={null}>
+        {view === 'hub' && <Hub />}
+        {view === 'cockpit' && <Cockpit />}
+      </Suspense>
       {view === 'auth' && <AuthScreen />}
       {view === 'avatar' && <AvatarPicker />}
-      {(view === 'hub' || view === 'cockpit' || view === 'world') && <PhaseNav />}
+      {view === 'world' && <PhaseNav />}
     </main>
   )
 }
