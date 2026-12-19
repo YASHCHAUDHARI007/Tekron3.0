@@ -9,12 +9,13 @@
 - `make dev` (Go :8080 + Vite :5173), `make test` (go test + tsc), `make build`.
 
 # 2D engine (src/engine) — every scene uses it
+- Game feel: a classic **top-down RPG overworld** (the feel of Pokémon Black & White 2 — 3/4 overhead view, chibi characters, 4-direction walking, NPC dialogue boxes), rendered as crisp vector art, never pixelated. Genre/feel only: all characters, places and UI are original.
 - `loop.ts`: one shared rAF loop. `useTick((dt, t) => …)` per component; `damp()` for easing; dt is clamped.
 - `input.ts`: `input.axis()` (WASD/arrows + `input.stick` joystick), `input.target` (click-to-walk), `input.consume('e')` for one-shot presses.
-- `camera.ts`: world units are `DESIGN_H` (1000) tall; `follow()`, GSAP `swoop()` (Automatic mode), `shake()`.
-- `player.ts`: `stepBody()` moves a body inside a ground band (`Bounds`); `depthScale()` shrinks things further back.
+- `camera.ts`: view is `DESIGN_H` (900) world units tall (at least `MIN_VIEW_W` wide on portrait). `follow()` / `snap()` keep the player centred, clamped to the map; GSAP `swoop()` (Automatic mode), `shake()`.
+- `player.ts`: `stepBody()` moves a body (feet position) in 2D with 4-direction `facing`, colliding with `Area.solids` rects (axis-separated so it slides along walls); `near()` for proximity prompts.
 - `particles.ts`: pooled emitter with presets (sandstorm, dustCloud, steam, sepiaMotes, sparkle, genieSmoke, neonTrail, shockwave). Colours must be 6-digit hex.
-- `Diorama.tsx`: parallax `layers` (depth 0 = fixed sky … 1 = play layer), play-layer `children` in world units, VFX canvas, `foreground` layers. Author each layer at `layerWidth(worldW, depth)` (camera.ts) wide, 1000 tall.
+- `Diorama.tsx`: the overworld renderer. `layers` = ground art (worldW × worldH SVG), `children` = y-sorted objects (each sets `zIndex = Math.round(feetY)`), VFX canvas, `foreground` = overhead art (roof eaves, canopies, string lights; depth >1 drifts like cloud shadows).
 - `WarpCanvas.tsx`: star-streak tunnel (`speed`, `tint`, `glow`), used behind auth and through the cockpit glass.
 
 # 2D performance rules
@@ -27,11 +28,11 @@
 - Check frame time with a rAF sampler while walking: target p95 ≤ 16.7 ms (and ≤ 8.3 ms on 120 Hz desktop).
 
 # 2D art direction
-- Crisp vector illustration with depth: warm gradients, rim light (a lighter edge stroke on the light-facing side), soft ground-shadow ellipses, atmospheric haze (lower-contrast, lighter, bluer layers further back). Never flat unstyled boxes.
-- Every world: sky gradient + celestial body (depth 0), far silhouettes (~0.15), mid landmarks (~0.4), play layer terrain + pavilions (1), optional foreground framing (~1.2).
-- Characters: layered SVG with named part groups (`head`, `torso`, `armL/armR`, `legL/legR`, extras) animated by transform for idle breathing, blink, walk bob and ride lean. Facing flips with `scaleX(-1)`.
+- Polished modern vector RPG look: clean outlines (slightly darker stroke of each fill), soft cel shading (one shade + one highlight tone per material), warm light from the upper-left, contact-shadow ellipses under everything that stands on the ground, gentle ambient motion. Never flat unstyled boxes, never pixel art.
+- Overworld perspective: 3/4 overhead. Buildings show their roof and front face; draw order by the feet/base y. Map edges are bounded by natural walls (trees, dunes, railings, water) so the camera never shows void.
+- Characters: chibi (~2.5 heads tall), 4 facing views (down = front, up = back, left/right = profile), named part groups animated by transform for idle breathing, blink, 2-step walk bob and ride lean. Dialogue uses a front-facing bust portrait.
 - Era fonts: Arabian `font-arabian` (Reem Kufi), Retro `font-retro` (Limelight) + `font-retro-body` (Libre Caslon), Future `font-future` (Chakra Petch). Era palettes: `an-*`, `rt-*`, `ft-*` tokens in `src/index.css`.
-- All characters, mounts and landmarks are original designs; no recreations of existing game characters or art.
+- All characters, mounts and landmarks are original designs; no recreations of existing game characters, maps or art.
 
 # Design system (UI overlays)
 - Concept: the UI is the time machine's **boarding & departure system** — boarding pass, split-flap departure board, brass controls. Every overlay should feel like an instrument of the machine, not a SaaS card.

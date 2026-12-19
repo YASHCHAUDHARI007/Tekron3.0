@@ -1,70 +1,83 @@
 import { useMemo, useRef } from 'react'
-import { createCamera, follow } from '../../engine/camera'
+import { createCamera, follow, snap } from '../../engine/camera'
 import Diorama from '../../engine/Diorama'
 import { input } from '../../engine/input'
 import { Particles } from '../../engine/particles'
-import { createBody, depthScale, stepBody, type Bounds } from '../../engine/player'
+import { createBody, stepBody, type Area } from '../../engine/player'
 
-// Phase-1 engine test bed: parallax layers, walking body, click-to-walk, VFX canvas. Art replaced in Phase 3.
-const WORLD_W = 4200
-const BOUNDS: Bounds = { minX: 120, maxX: WORLD_W - 120, top: 760, bottom: 930 }
-
-function Skyline({ w, h, color, seed, base }: { w: number; h: number; color: string; seed: number; base: number }) {
-  const d = useMemo(() => {
-    let path = `M0 1000 L0 ${base}`
-    let x = 0
-    let s = seed
-    while (x < w) {
-      s = (s * 9301 + 49297) % 233280
-      const bw = 60 + (s / 233280) * 160
-      const bh = base - 40 - ((s * 7) % 233280) / 233280 * h
-      path += ` L${x} ${bh} L${x + bw} ${bh}`
-      x += bw + 10
-    }
-    return path + ` L${w} ${base} L${w} 1000 Z`
-  }, [w, h, seed, base])
-  return (
-    <svg width={w} height={1000} className="absolute inset-0">
-      <path d={d} fill={color} />
-    </svg>
-  )
-}
+// Engine test bed for the top-down overworld: ground art, solids, y-sorting, click-to-walk, VFX.
+// Real plaza art arrives in Phase 3.
+const W = 2400
+const H = 1800
+const SOLIDS = [
+  { x: 900, y: 500, w: 600, h: 260 },
+  { x: 300, y: 1100, w: 260, h: 180 },
+  { x: 1700, y: 1150, w: 300, h: 200 },
+]
+const AREA: Area = { w: W, h: H, solids: SOLIDS }
 
 export default function Hub() {
   const camera = useMemo(() => createCamera(), [])
   const vfx = useMemo(() => new Particles(), [])
-  const body = useMemo(() => createBody(500, 850), [])
+  const body = useMemo(() => createBody(1200, 1000), [])
   const player = useRef<HTMLDivElement>(null)
+  const arrow = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
 
   return (
     <Diorama
-      worldW={WORLD_W}
+      worldW={W}
+      worldH={H}
       camera={camera}
       particles={vfx}
       onPointer={(x, y) => {
-        input.target = { x, y: Math.min(BOUNDS.bottom, Math.max(BOUNDS.top, y)) }
-        vfx.emit('sparkle', x, input.target.y, 18)
+        input.target = { x, y }
+        vfx.emit('sparkle', x, y, 14)
       }}
       onTick={(dt, t) => {
-        stepBody(body, dt, BOUNDS, 420)
-        follow(camera, body.x, 0, WORLD_W, dt)
-        const s = depthScale(body.y, BOUNDS)
-        const bob = Math.abs(Math.sin(t * 10)) * 10 * body.moving
+        if (!started.current) {
+          snap(camera, body.x, body.y, W, H)
+          started.current = true
+        }
+        stepBody(body, dt, AREA, 330)
+        follow(camera, body.x, body.y, W, H, dt)
+        const bob = Math.abs(Math.sin(t * 12)) * 6 * body.moving
         if (player.current) {
-          player.current.style.transform = `translate3d(${body.x}px, ${body.y - bob}px, 0) scale(${s * body.facing}, ${s})`
+          player.current.style.transform = `translate3d(${body.x}px, ${body.y - bob}px, 0)`
           player.current.style.zIndex = String(Math.round(body.y))
         }
+        const rot = { down: 0, left: 90, up: 180, right: -90 }[body.facing]
+        if (arrow.current) arrow.current.style.transform = `rotate(${rot}deg)`
       }}
       layers={[
-        { depth: 0, render: (w) => <div className="absolute inset-0" style={{ width: w, background: 'linear-gradient(#141a5c, #3b2f86 55%, #f08a6a)' }} /> },
-        { depth: 0.15, render: (w) => <Skyline w={w} h={260} color="#2b2a78" seed={3} base={720} /> },
-        { depth: 0.4, render: (w) => <Skyline w={w} h={200} color="#1d1f5c" seed={11} base={760} /> },
-        { depth: 1, render: (w) => <div className="absolute inset-x-0 bottom-0" style={{ width: w, height: 260, background: 'linear-gradient(#2a2f6e, #151845)' }} /> },
+        {
+          depth: 1,
+          render: () => (
+            <svg width={W} height={H} className="absolute inset-0">
+              <defs>
+                <pattern id="tiles" width="80" height="80" patternUnits="userSpaceOnUse">
+                  <rect width="80" height="80" fill="#c9cfe0" />
+                  <rect x="2" y="2" width="76" height="76" rx="6" fill="#dde2ee" />
+                </pattern>
+              </defs>
+              <rect width={W} height={H} fill="#6fbf73" />
+              <rect x="160" y="160" width={W - 320} height={H - 320} rx="40" fill="url(#tiles)" />
+            </svg>
+          ),
+        },
       ]}
     >
-      <div ref={player} className="absolute left-0 top-0" style={{ transformOrigin: '0 0' }}>
-        <div className="absolute -left-10 -top-40 h-40 w-20 rounded-full bg-brass" />
-        <div className="absolute -left-12 -top-3 h-6 w-24 rounded-[50%] bg-black/30" />
+      {SOLIDS.map((s, i) => (
+        <div
+          key={i}
+          className="absolute rounded-lg bg-ink-2 shadow-[inset_0_-24px_0_rgba(0,0,0,0.25)]"
+          style={{ left: s.x, top: s.y - 140, width: s.w, height: s.h + 140, zIndex: s.y + s.h }}
+        />
+      ))}
+      <div ref={player} className="absolute left-0 top-0">
+        <div className="absolute -left-6 -top-3 h-5 w-12 rounded-[50%] bg-black/25" />
+        <div className="absolute -left-7 -top-24 h-24 w-14 rounded-t-full rounded-b-2xl bg-brass" />
+        <div ref={arrow} className="absolute -left-3 -top-16 h-6 w-6 text-center text-ink">▼</div>
       </div>
     </Diorama>
   )

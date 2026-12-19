@@ -1,30 +1,31 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useGame } from '../store/useGame'
-import { DESIGN_H, layerWidth, resizeCamera, type Camera } from './camera'
+import { resizeCamera, type Camera } from './camera'
 import { useTick } from './loop'
 import type { Particles } from './particles'
 
 export type Layer = {
-  depth: number // 0 = fixed (sky), 1 = moves with the play layer
-  render: (width: number) => ReactNode // authored in world units, DESIGN_H tall
+  depth: number // 1 = map ground (moves with the world); >1 overhead drifts faster (clouds); <1 backdrop
+  render: () => ReactNode // authored in world units at worldW × worldH
 }
 
 type Props = {
   worldW: number
+  worldH: number
   camera: Camera
-  layers: Layer[] // back to front, drawn behind the play layer
-  foreground?: Layer[] // drawn over the play layer and VFX
+  layers: Layer[] // back to front, drawn under the y-sorted objects (ground art)
+  foreground?: Layer[] // drawn over objects and VFX (roof eaves, canopies, string lights, cloud shadows)
   particles?: Particles
   onTick?: (dt: number, t: number) => void // scene logic; runs before the frame is composed
   onPointer?: (x: number, y: number) => void // click/tap in world units
-  children?: ReactNode // play layer content, world units
+  children?: ReactNode // y-sorted objects (player, NPCs, props) in world units; each sets its own zIndex = feet y
 }
 
 /**
- * Layered 2.5D scene: parallax SVG layers translated by camera × depth (composited transforms only),
- * a play layer at depth 1, and a Canvas 2D VFX layer in world space.
+ * Top-down RPG overworld: ground layers, a y-sorted object layer, a Canvas 2D VFX layer and
+ * overhead layers, all moved by the camera with composited transforms only.
  */
-export default function Diorama({ worldW, camera, layers, foreground = [], particles, onTick, onPointer, children }: Props) {
+export default function Diorama({ worldW, worldH, camera, layers, foreground = [], particles, onTick, onPointer, children }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -81,9 +82,9 @@ export default function Diorama({ worldW, camera, layers, foreground = [], parti
         layerEls.current[i] = el
       }}
       className="absolute left-0 top-0 will-change-transform"
-      style={{ width: layerWidth(worldW, l.depth), height: DESIGN_H }}
+      style={{ width: worldW, height: worldH }}
     >
-      {l.render(layerWidth(worldW, l.depth))}
+      {l.render()}
     </div>
   )
 
@@ -97,9 +98,9 @@ export default function Diorama({ worldW, camera, layers, foreground = [], parti
         onPointer((e.clientX - r.left) / camera.scale + camera.x, (e.clientY - r.top) / camera.scale + camera.y)
       }}
     >
-      <div ref={stage} className="absolute left-0 top-0 origin-top-left" style={{ width: 0, height: DESIGN_H }}>
+      <div ref={stage} className="absolute left-0 top-0 origin-top-left">
         {layers.map(layerDiv)}
-        <div ref={play} className="absolute left-0 top-0 will-change-transform" style={{ width: worldW, height: DESIGN_H }}>
+        <div ref={play} className="absolute left-0 top-0 will-change-transform" style={{ width: worldW, height: worldH }}>
           {children}
         </div>
       </div>
