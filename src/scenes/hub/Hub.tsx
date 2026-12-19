@@ -283,7 +283,7 @@ export default function Hub() {
 
       {/* location card and menu */}
       <div className="pointer-events-none fixed left-3 top-3 z-20 sm:left-5 sm:top-5">
-        <div className="rounded-r-xl border-l-4 border-brass bg-ink/80 py-1.5 pl-3 pr-5">
+        <div className="rounded-xl border border-brass/50 bg-ink/80 px-4 py-1.5">
           <p className="font-display text-2xl font-bold leading-none tracking-wide text-paper">Tech Plaza</p>
           <p className="font-display text-lg font-semibold leading-tight text-brass">2026</p>
         </div>
