@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { api } from '../lib/api'
 import { useGame } from '../store/useGame'
-import { ACCENTS, AVATARS } from '../three/avatar/Avatar'
+import { ACCENTS, AVATARS } from '../art/avatars/meta'
 
 const accentNames: Record<string, string> = {
   '#f2c14e': 'Brass',
