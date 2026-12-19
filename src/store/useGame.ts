@@ -1,0 +1,78 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { api, type Era, type FestEvent, type Registration, type User } from '../lib/api'
+
+// boot → auth → avatar → hub → cockpit → world (event sheet is an overlay on world)
+export type View = 'boot' | 'auth' | 'avatar' | 'hub' | 'cockpit' | 'world'
+export type NavMode = 'auto' | 'manual'
+export type Quality = 'high' | 'balanced'
+
+type State = {
+  view: View
+  user: User | null
+  era: Era | null
+  navMode: NavMode
+  quality: Quality
+  sound: boolean
+  events: FestEvent[]
+  registrations: Registration[]
+  activeEventId: string | null
+
+  boot: () => Promise<void>
+  signedIn: (u: User) => Promise<void>
+  signOut: () => Promise<void>
+  setUser: (u: User) => void
+  go: (v: View) => void
+  travel: (era: Era) => void
+  openEvent: (id: string | null) => void
+  addRegistration: (r: Registration) => void
+  setNavMode: (m: NavMode) => void
+  setQuality: (q: Quality) => void
+  toggleSound: () => void
+}
+
+const homeFor = (u: User): View => (u.avatar ? 'hub' : 'avatar')
+
+export const useGame = create<State>()(
+  persist(
+    (set, get) => ({
+      view: 'boot',
+      user: null,
+      era: null,
+      navMode: 'auto',
+      quality: 'high',
+      sound: false,
+      events: [],
+      registrations: [],
+      activeEventId: null,
+
+      boot: async () => {
+        try {
+          await get().signedIn(await api.me())
+        } catch {
+          set({ view: 'auth' })
+        }
+      },
+      signedIn: async (user) => {
+        const [events, registrations] = await Promise.all([api.events(), api.registrations()])
+        set({ user, events, registrations, view: homeFor(user) })
+      },
+      signOut: async () => {
+        await api.signOut().catch(() => {})
+        set({ user: null, registrations: [], era: null, activeEventId: null, view: 'auth' })
+      },
+      setUser: (user) => set({ user }),
+      go: (view) => set({ view, activeEventId: null }),
+      travel: (era) => set({ era, view: 'world', activeEventId: null }),
+      openEvent: (activeEventId) => set({ activeEventId }),
+      addRegistration: (r) => set((s) => ({ registrations: [...s.registrations, r] })),
+      setNavMode: (navMode) => set({ navMode }),
+      setQuality: (quality) => set({ quality }),
+      toggleSound: () => set((s) => ({ sound: !s.sound })),
+    }),
+    {
+      name: 'tekron-settings',
+      partialize: (s) => ({ navMode: s.navMode, quality: s.quality, sound: s.sound }),
+    },
+  ),
+)
