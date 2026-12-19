@@ -19,6 +19,7 @@ type State = {
   events: FestEvent[]
   registrations: Registration[]
   activeEventId: string | null
+  met: Partial<Record<Era, boolean>> // era guides the player has met (mount granted); per session
   // avatar picker draft; not persisted
   draftAvatar: string
   draftAccent: string
@@ -31,6 +32,7 @@ type State = {
   go: (v: View) => void
   travel: (era: Era) => void
   openEvent: (id: string | null) => void
+  meet: (era: Era) => void
   addRegistration: (r: Registration) => void
   setNavMode: (m: NavMode) => void
   setQuality: (q: Quality) => void
@@ -56,6 +58,7 @@ export const useGame = create<State>()(
       events: [],
       registrations: [],
       activeEventId: null,
+      met: {},
       draftAvatar: 'nova',
       draftAccent: '#f2c14e',
       draftOutfit: 0,
@@ -79,12 +82,13 @@ export const useGame = create<State>()(
       },
       signOut: async () => {
         await api.signOut().catch(() => {})
-        set({ user: null, registrations: [], era: null, activeEventId: null, view: 'auth', draftAvatar: 'nova', draftAccent: '#f2c14e', draftOutfit: 0 })
+        set({ user: null, registrations: [], era: null, activeEventId: null, met: {}, view: 'auth', draftAvatar: 'nova', draftAccent: '#f2c14e', draftOutfit: 0 })
       },
       setUser: (user) => set({ user }),
       go: (view) => set({ view, activeEventId: null }),
       travel: (era) => set({ era, view: 'world', activeEventId: null }),
       openEvent: (activeEventId) => set({ activeEventId }),
+      meet: (era) => set((s) => ({ met: { ...s.met, [era]: true } })),
       addRegistration: (r) => set((s) => ({ registrations: [...s.registrations, r] })),
       setNavMode: (navMode) => set({ navMode }),
       setQuality: (quality) => set({ quality }),

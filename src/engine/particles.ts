@@ -64,6 +64,20 @@ export const PRESETS = {
     additive: true,
     spawn: () => ({ vx: between(-60, 60), vy: between(-220, -80), life: between(1.2, 2.2), size: between(20, 50), grow: 40, drag: 1, grav: -30, wobble: 60, alpha: between(0.3, 0.6) }),
   },
+  fireflies: {
+    colors: ['#ffe59a', '#fff4c2', '#9bffd8'],
+    additive: true,
+    spawn: () => ({ vx: between(-14, 14), vy: between(-16, 6), life: between(4, 7), size: between(3, 6), grow: 0, drag: 0, grav: 0, wobble: 28, alpha: between(0.55, 0.95) }),
+  },
+  driftSand: {
+    colors: ['#e8b45f', '#f3cd82', '#d6a05a'],
+    spawn: () => ({ vx: between(60, 150), vy: between(-14, 12), life: between(3, 5), size: between(2, 4.5), grow: 0, drag: 0.1, grav: 0, wobble: 22, alpha: between(0.25, 0.5) }),
+  },
+  carpetDust: {
+    colors: ['#ffd36b', '#7af7e6', '#ffe9a8', '#b48cff'],
+    additive: true,
+    spawn: () => ({ vx: between(-26, 26), vy: between(8, 36), life: between(0.5, 0.95), size: between(5, 11), grow: -7, drag: 2.2, grav: 0, wobble: 12, alpha: between(0.6, 0.95) }),
+  },
   neonTrail: {
     colors: ['#ff3d9a', '#5ce1ff'],
     additive: true,
