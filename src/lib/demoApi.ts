@@ -1,7 +1,7 @@
 import eventsData from '../../server/events.json'
 import type { Era, FestEvent, Registration, User } from './api'
 
-// Preview build only: a local profile with no password. Nothing here is a real account or registration.
+// Demo mode only: a local profile with no password. Nothing here is a real account or registration.
 type StoredUser = User
 type StoredRegistration = Registration & { userId: number }
 type DemoStore = {
@@ -33,7 +33,7 @@ function load(): DemoStore {
     return {
       nextUserId: typeof parsed.nextUserId === 'number' ? parsed.nextUserId : 1,
       sessionUserId: typeof parsed.sessionUserId === 'number' ? parsed.sessionUserId : null,
-      // strip credentials saved by older preview builds
+      // strip credentials saved by older demo versions
       users: Array.isArray(parsed.users) ? parsed.users.map(({ passwordHash: _p, ...u }: StoredUser & { passwordHash?: string }) => u) : [],
       registrations: Array.isArray(parsed.registrations) ? parsed.registrations : [],
     }

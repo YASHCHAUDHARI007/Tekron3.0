@@ -1,0 +1,7 @@
+.claude
+server/*
+!server/events.json
+scripts
+dist
+CLAUDE.md
+.env*

@@ -1,8 +1,10 @@
-import type { EraId } from '../store/useGame'
+export type EraId = 'arabian' | 'retro' | 'future'
 
-export const ERAS: Record<EraId, { name: string; year: number; key: string; a: string; b: string; line: string }> = {
-  retro: { name: 'Retro 1900s', year: 1901, key: '1', a: '#d6a24e', b: '#ffefc0', line: 'Gaslight, brass and sepia streets.' },
-  arabian: { name: 'Arabian Nights', year: 1001, key: '2', a: '#e8a23a', b: '#3fe0d0', line: 'Lantern markets and moonlit dunes.' },
-  future: { name: 'The Future', year: 2099, key: '3', a: '#ff3d9a', b: '#3ef2ff', line: 'Neon towers and quiet starlanes.' },
+export const HOME_YEAR = 2027
+
+export const ERAS: Record<EraId, { name: string; blurb: string; year: number; key: string; accent: string }> = {
+  arabian: { name: 'Arabian Nights era', blurb: 'Lantern markets and moonlit dunes', year: 850, key: '1', accent: '#e8a23a' },
+  retro: { name: 'Retro 1900s era', blurb: 'Gaslight, brass and sepia streets', year: 1920, key: '2', accent: '#c08a4f' },
+  future: { name: 'Future era', blurb: 'Neon towers and quiet starlanes', year: 2199, key: '3', accent: '#5ce1ff' },
 }
-export const ERA_ORDER: EraId[] = ['retro', 'arabian', 'future']
+export const ERA_ORDER: EraId[] = ['arabian', 'retro', 'future']

@@ -29,3 +29,4 @@ server/*.db-*
 server/server
 /tekron
 .vercel
+.env*
