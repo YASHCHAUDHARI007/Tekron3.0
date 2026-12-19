@@ -17,6 +17,7 @@
 - `particles.ts`: pooled emitter with presets (sandstorm, dustCloud, steam, sepiaMotes, sparkle, genieSmoke, neonTrail, shockwave). Colours must be 6-digit hex.
 - `Diorama.tsx`: the overworld renderer. `layers` = ground art (worldW × worldH SVG), `children` = y-sorted objects (each sets `zIndex = Math.round(feetY)`), VFX canvas, `foreground` = overhead art (roof eaves, canopies, string lights; depth >1 drifts like cloud shadows).
 - `WarpCanvas.tsx`: star-streak tunnel (`speed`, `tint`, `glow`), used behind auth and through the cockpit glass.
+- `src/art/avatars/Avatar.tsx`: `<Avatar id accent outfit motion />` where `motion = { moving, facing, cheer }` is a mutable object the scene writes each frame (no re-render). Position by the feet with `AVATAR_ANCHOR`/`AVATAR_SIZE` (viewBox 200×320). `<AvatarPortrait />` is the dialogue/fest-pass bust. Hub uses scale 0.6.
 
 # 2D performance rules
 - Per-frame work happens only in `useTick`/`onTick`, writing `el.style.transform`/`opacity` through refs. Never set React state per frame. Never animate layout properties or inherited CSS variables.

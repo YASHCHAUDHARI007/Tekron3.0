@@ -75,7 +75,7 @@ export const useGame = create<State>()(
       },
       signOut: async () => {
         await api.signOut().catch(() => {})
-        set({ user: null, registrations: [], era: null, activeEventId: null, view: 'auth' })
+        set({ user: null, registrations: [], era: null, activeEventId: null, view: 'auth', draftAvatar: 'nova', draftAccent: '#f2c14e', draftOutfit: 0 })
       },
       setUser: (user) => set({ user }),
       go: (view) => set({ view, activeEventId: null }),

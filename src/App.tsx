@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect } from 'react'
 import WarpCanvas from './engine/WarpCanvas'
 import { useGame } from './store/useGame'
 import AuthScreen from './ui/AuthScreen'
-import AvatarPanel from './ui/AvatarPanel'
+import AvatarPicker from './ui/AvatarPicker'
 import PhaseNav from './ui/PhaseNav'
 
 const Hub = lazy(() => import('./scenes/hub/Hub'))
@@ -10,6 +10,7 @@ const Hub = lazy(() => import('./scenes/hub/Hub'))
 export default function App() {
   const view = useGame((s) => s.view)
   const boot = useGame((s) => s.boot)
+  const accent = useGame((s) => s.draftAccent)
   useEffect(() => {
     boot()
   }, [boot])
@@ -18,12 +19,12 @@ export default function App() {
     <main className="fixed inset-0 overflow-hidden bg-ink">
       {(view === 'boot' || view === 'auth' || view === 'avatar') && (
         <div className="absolute inset-0">
-          <WarpCanvas />
+          <WarpCanvas {...(view === 'avatar' ? { glow: accent, speed: 0.1 } : {})} />
         </div>
       )}
       <Suspense fallback={null}>{view === 'hub' && <Hub />}</Suspense>
       {view === 'auth' && <AuthScreen />}
-      {view === 'avatar' && <AvatarPanel />}
+      {view === 'avatar' && <AvatarPicker />}
       {(view === 'hub' || view === 'cockpit' || view === 'world') && <PhaseNav />}
     </main>
   )

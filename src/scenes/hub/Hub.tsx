@@ -4,6 +4,8 @@ import Diorama from '../../engine/Diorama'
 import { input } from '../../engine/input'
 import { Particles } from '../../engine/particles'
 import { createBody, stepBody, type Area } from '../../engine/player'
+import { AVATAR_ANCHOR, AVATAR_SIZE, Avatar, type AvatarMotion } from '../../art/avatars/Avatar'
+import { useGame } from '../../store/useGame'
 
 // Engine test bed for the top-down overworld: ground art, solids, y-sorting, click-to-walk, VFX.
 // Real plaza art arrives in Phase 3.
@@ -21,7 +23,8 @@ export default function Hub() {
   const vfx = useMemo(() => new Particles(), [])
   const body = useMemo(() => createBody(1200, 1000), [])
   const player = useRef<HTMLDivElement>(null)
-  const arrow = useRef<HTMLDivElement>(null)
+  const motion = useMemo<AvatarMotion>(() => ({ moving: 0, facing: 'down' }), [])
+  const user = useGame((s) => s.user)
   const started = useRef(false)
 
   return (
@@ -41,13 +44,13 @@ export default function Hub() {
         }
         stepBody(body, dt, AREA, 330)
         follow(camera, body.x, body.y, W, H, dt)
-        const bob = Math.abs(Math.sin(t * 12)) * 6 * body.moving
+        motion.moving = body.moving
+        motion.facing = body.facing
+        void t
         if (player.current) {
-          player.current.style.transform = `translate3d(${body.x}px, ${body.y - bob}px, 0)`
+          player.current.style.transform = `translate3d(${body.x}px, ${body.y}px, 0)`
           player.current.style.zIndex = String(Math.round(body.y))
         }
-        const rot = { down: 0, left: 90, up: 180, right: -90 }[body.facing]
-        if (arrow.current) arrow.current.style.transform = `rotate(${rot}deg)`
       }}
       layers={[
         {
@@ -75,9 +78,13 @@ export default function Hub() {
         />
       ))}
       <div ref={player} className="absolute left-0 top-0">
-        <div className="absolute -left-6 -top-3 h-5 w-12 rounded-[50%] bg-black/25" />
-        <div className="absolute -left-7 -top-24 h-24 w-14 rounded-t-full rounded-b-2xl bg-brass" />
-        <div ref={arrow} className="absolute -left-3 -top-16 h-6 w-6 text-center text-ink">▼</div>
+        <Avatar
+          id={user?.avatar || 'nova'}
+          accent={user?.accent || '#f2c14e'}
+          outfit={user?.outfit ?? 0}
+          motion={motion}
+          style={{ position: 'absolute', left: -AVATAR_ANCHOR.x * 0.6, top: -AVATAR_ANCHOR.y * 0.6, width: AVATAR_SIZE.w * 0.6 }}
+        />
       </div>
     </Diorama>
   )
