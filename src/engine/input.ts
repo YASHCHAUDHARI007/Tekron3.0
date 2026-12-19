@@ -37,6 +37,10 @@ export const input = {
   consume(key: string) {
     return pressed.delete(key)
   },
+  /** mark a key as pressed once (touch action button) */
+  press(key: string) {
+    pressed.add(key.toLowerCase())
+  },
   clearPressed() {
     pressed.clear()
   },

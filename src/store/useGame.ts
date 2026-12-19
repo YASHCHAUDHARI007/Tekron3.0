@@ -6,6 +6,7 @@ import { api, type Era, type FestEvent, type Registration, type User } from '../
 export type View = 'boot' | 'auth' | 'avatar' | 'hub' | 'cockpit' | 'world'
 export type NavMode = 'auto' | 'manual'
 export type Quality = 'high' | 'balanced'
+export type HubSpawn = 'start' | 'door'
 
 type State = {
   view: View
@@ -14,6 +15,7 @@ type State = {
   navMode: NavMode
   quality: Quality
   sound: boolean
+  hubSpawn: HubSpawn // where the player appears on the plaza: spawn area, or the time machine door after boarding
   events: FestEvent[]
   registrations: Registration[]
   activeEventId: string | null
@@ -32,6 +34,7 @@ type State = {
   addRegistration: (r: Registration) => void
   setNavMode: (m: NavMode) => void
   setQuality: (q: Quality) => void
+  setHubSpawn: (s: HubSpawn) => void
   toggleSound: () => void
   setDraftAvatar: (id: string) => void
   setDraftAccent: (hex: string) => void
@@ -49,6 +52,7 @@ export const useGame = create<State>()(
       navMode: 'auto',
       quality: 'high',
       sound: false,
+      hubSpawn: 'start',
       events: [],
       registrations: [],
       activeEventId: null,
@@ -84,6 +88,7 @@ export const useGame = create<State>()(
       addRegistration: (r) => set((s) => ({ registrations: [...s.registrations, r] })),
       setNavMode: (navMode) => set({ navMode }),
       setQuality: (quality) => set({ quality }),
+      setHubSpawn: (hubSpawn) => set({ hubSpawn }),
       toggleSound: () => set((s) => ({ sound: !s.sound })),
       setDraftAvatar: (draftAvatar) => set({ draftAvatar }),
       setDraftAccent: (draftAccent) => set({ draftAccent }),
