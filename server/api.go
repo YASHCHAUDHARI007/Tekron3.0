@@ -198,7 +198,12 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	ipKey, emailKey := "ip:"+clientKey(r, a.trustProxy), "email:"+email
+	if _, err := mail.ParseAddress(email); err != nil || len(email) > 254 {
+		fail(w, http.StatusUnauthorized, "wrong email or password")
+		return
+	}
+	ip := clientKey(r, a.trustProxy)
+	ipKey, emailKey := "ip:"+ip, "email:"+email+"|"+ip
 	if !a.limiter.take(ipKey, emailKey) {
 		fail(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
 		return

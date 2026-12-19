@@ -62,6 +62,7 @@ func TestFlow(t *testing.T) {
 	}
 	call("POST", "/api/signin", `{"email":"A@x.io","password":"secret12"}`, 429)  // locked per account, case-insensitive
 	call("POST", "/api/signin", `{"email":"nobody@x.io","password":"nope"}`, 401) // other accounts unaffected
+	call("POST", "/api/signin", `{"email":"not-an-email","password":"nope"}`, 401)
 	if me["avatar"] != "nova" || me["name"] != "Asha" {
 		t.Fatalf("profile not persisted: %v", me)
 	}

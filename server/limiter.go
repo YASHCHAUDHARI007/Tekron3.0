@@ -9,7 +9,8 @@ import (
 )
 
 // Sign-in attempt limits per 15-minute window. Per-IP is generous because a whole
-// campus can share one public IP at the fest; per-email stops guessing one account.
+// campus can share one public IP at the fest. The account limit is keyed on
+// (email, IP) so an attacker elsewhere can't lock a real user out of their account.
 const (
 	limitWindow   = 15 * time.Minute
 	maxPerIP      = 100
@@ -52,13 +53,14 @@ func (l *limiter) take(keys ...string) bool {
 		}
 		l.lastSweep = now
 	}
-	if len(l.hits) >= maxLimiterLen {
-		// shortcut: under a key flood we fail open by forgetting everything rather than
-		// locking out real users; a shared store (Redis) is the upgrade if that matters.
-		clear(l.hits)
-	}
 	for _, k := range keys {
-		if w := l.hits[k]; w != nil && now.Before(w.reset) && w.n >= limitFor(k) {
+		w := l.hits[k]
+		if w != nil && now.Before(w.reset) && w.n >= limitFor(k) {
+			return false
+		}
+		// shortcut: when full (a key flood), refuse attempts that would need a new key
+		// rather than dropping live counters; a shared store (Redis) is the upgrade.
+		if w == nil && len(l.hits)+len(keys) > maxLimiterLen {
 			return false
 		}
 	}
