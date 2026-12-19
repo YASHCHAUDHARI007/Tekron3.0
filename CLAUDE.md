@@ -40,3 +40,12 @@
 **Performance**
 - `Stage` caps dpr at 1.5 (1 on Balanced or when `PerformanceMonitor` declines). Don't override dpr inside scenes.
 - Check `gl.info.render.calls` while building a scene (target: < 150 draw calls per world).
+
+# Design system (UI overlays)
+- Concept: the UI is the time machine's **boarding & departure system** — boarding pass, split-flap departure board, brass controls. Every overlay should feel like an instrument of the machine, not a SaaS card.
+- Tokens live in `src/index.css` `@theme`: `ink` #10133a (base), `ink-2` #1a1f55, `paper` #f3efff (text), `mute` #a7a6d6, `brass` #f2c14e (primary actions), `signal` #5ce1ff (focus/live), era accents `arabian` #e8a23a, `retro` #c08a4f, `future` #ff3d9a.
+- Type: `font-display` Big Shoulders Display (condensed, departure-board signage) for headings, numbers, years, ticket IDs; `font-sans` Instrument Sans for body/UI. Sentence case everywhere; no all-caps eyebrow labels, no `A · B · C` meta strings, no `→` in button text.
+- One memorable element per screen; everything else quiet. Vary radius by hierarchy (pass/ticket shapes can have notched corners; controls are pill or square, not one radius everywhere). No grey drop shadows; use ink-on-ink contrast and thin brass/signal hairlines.
+- Motion: one orchestrated moment per screen + motion that answers user actions (Framer Motion). Respect `prefers-reduced-motion`.
+- Copy: plain verbs, says what happens ("Create account", "Confirm avatar", "Board the time machine"). Errors say what's wrong and how to fix it.
+- Accessibility: real labels on inputs, visible focus (signal ring), 4.5:1 contrast, every 3D interaction also reachable by keyboard/button.

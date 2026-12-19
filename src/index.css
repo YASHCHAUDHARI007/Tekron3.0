@@ -1,15 +1,47 @@
+@import '@fontsource-variable/big-shoulders-display';
+@import '@fontsource-variable/instrument-sans';
 @import 'tailwindcss';
+
+/* Tekron design tokens — see CLAUDE.md "Design system" */
+@theme {
+  --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #10133a;       /* base: deep chrono indigo */
+  --color-ink-2: #1a1f55;     /* raised surfaces */
+  --color-paper: #f3efff;     /* text on ink: cool lilac white */
+  --color-mute: #a7a6d6;      /* secondary text */
+  --color-brass: #f2c14e;     /* primary action, time-machine brass */
+  --color-signal: #5ce1ff;    /* focus rings, live states */
+  --color-danger: #ff8a7a;
+
+  --color-arabian: #e8a23a;
+  --color-retro: #c08a4f;
+  --color-future: #ff3d9a;
+}
 
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
-  background: #05070d;
-  color: #eef1f8;
+  background: var(--color-ink);
+  color: var(--color-paper);
   overscroll-behavior: none;
 }
 body {
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
