@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/mail"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -26,7 +28,65 @@ type api struct {
 	db        *sql.DB
 	events    map[string]Event
 	eventList []Event
+	limiter   limiter
 }
+
+// limiter counts failed sign-ins per client IP in a fixed window.
+// shortcut: in-memory and keyed on RemoteAddr; behind a proxy, key on the trusted forwarded IP instead.
+type limiter struct {
+	mu   sync.Mutex
+	hits map[string]*window
+}
+
+type window struct {
+	n     int
+	reset time.Time
+}
+
+const (
+	maxFailures   = 10
+	failureWindow = 15 * time.Minute
+)
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func (l *limiter) blocked(ip string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	w := l.hits[ip]
+	return w != nil && time.Now().Before(w.reset) && w.n >= maxFailures
+}
+
+func (l *limiter) fail(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.hits == nil {
+		l.hits = map[string]*window{}
+	}
+	now := time.Now()
+	if len(l.hits) > 10000 { // drop expired entries so the map can't grow without bound
+		for k, w := range l.hits {
+			if now.After(w.reset) {
+				delete(l.hits, k)
+			}
+		}
+	}
+	w := l.hits[ip]
+	if w == nil || now.After(w.reset) {
+		w = &window{reset: now.Add(failureWindow)}
+		l.hits[ip] = w
+	}
+	w.n++
+}
+
+// dummyHash keeps sign-in timing the same whether or not the email exists.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("tekron-timing-equaliser"), bcrypt.DefaultCost)
 
 type User struct {
 	ID      int64  `json:"id"`
@@ -154,8 +214,8 @@ func (a *api) signUp(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "enter a valid age")
 	case mailErr != nil || len(email) > 254:
 		fail(w, http.StatusBadRequest, "enter a valid email")
-	case len(in.Password) < 6 || len(in.Password) > 72: // bcrypt ignores bytes past 72
-		fail(w, http.StatusBadRequest, "password must be 6–72 characters")
+	case len(in.Password) < 8 || len(in.Password) > 72: // bcrypt ignores bytes past 72
+		fail(w, http.StatusBadRequest, "password must be 8–72 characters")
 	default:
 		hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 		if err != nil {
@@ -187,6 +247,11 @@ func (a *api) signUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if a.limiter.blocked(ip) {
+		fail(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
+		return
+	}
 	var in struct{ Email, Password string }
 	if !decode(w, r, &in) {
 		return
@@ -198,7 +263,12 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	if err != nil || bcrypt.CompareHashAndPassword(hash, []byte(in.Password)) != nil {
+	found := err == nil
+	if !found {
+		hash = dummyHash
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(in.Password)) != nil || !found {
+		a.limiter.fail(ip)
 		fail(w, http.StatusUnauthorized, "wrong email or password")
 		return
 	}

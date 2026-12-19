@@ -41,9 +41,9 @@ func TestFlow(t *testing.T) {
 	}
 
 	call("GET", "/api/me", "", 401)
-	call("POST", "/api/signup", `{"name":"Asha","age":9,"college":"NST","email":"a@x.io","password":"secret1"}`, 400)
-	call("POST", "/api/signup", `{"name":"Asha","age":20,"college":"NST","email":"a@x.io","password":"secret1"}`, 201)
-	call("POST", "/api/signup", `{"name":"Asha","age":20,"college":"NST","email":"A@x.io","password":"secret1"}`, 409)
+	call("POST", "/api/signup", `{"name":"Asha","age":9,"college":"NST","email":"a@x.io","password":"secret12"}`, 400)
+	call("POST", "/api/signup", `{"name":"Asha","age":20,"college":"NST","email":"a@x.io","password":"secret12"}`, 201)
+	call("POST", "/api/signup", `{"name":"Asha","age":20,"college":"NST","email":"A@x.io","password":"secret12"}`, 409)
 	call("PUT", "/api/me/avatar", `{"avatar":"nova","accent":"#ff8800"}`, 200)
 	call("POST", "/api/registrations", `{"eventId":"nope"}`, 400)
 	call("POST", "/api/registrations", `{"eventId":"an-sultans-arena"}`, 400) // needs a squad of 4
@@ -56,7 +56,11 @@ func TestFlow(t *testing.T) {
 	call("POST", "/api/signout", "", 204)
 	call("GET", "/api/me", "", 401)
 	call("POST", "/api/signin", `{"email":"a@x.io","password":"wrong"}`, 401)
-	me := call("POST", "/api/signin", `{"email":"a@x.io","password":"secret1"}`, 200)
+	me := call("POST", "/api/signin", `{"email":"a@x.io","password":"secret12"}`, 200)
+	for range maxFailures - 1 { // one failure already counted above
+		call("POST", "/api/signin", `{"email":"nobody@x.io","password":"nope"}`, 401)
+	}
+	call("POST", "/api/signin", `{"email":"a@x.io","password":"secret12"}`, 429)
 	if me["avatar"] != "nova" || me["name"] != "Asha" {
 		t.Fatalf("profile not persisted: %v", me)
 	}

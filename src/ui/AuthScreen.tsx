@@ -47,7 +47,7 @@ export default function AuthScreen() {
           </>
         )}
         <input className={input} name="email" type="email" placeholder="Email" required autoComplete="email" />
-        <input className={input} name="password" type="password" placeholder="Password" required minLength={6} maxLength={72}
+        <input className={input} name="password" type="password" placeholder="Password" required minLength={8} maxLength={72}
           autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <button disabled={busy} className="w-full rounded-lg bg-white py-2 font-medium text-black disabled:opacity-50">
