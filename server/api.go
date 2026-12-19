@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,6 +43,7 @@ type User struct {
 	College string `json:"college"`
 	Avatar  string `json:"avatar"`
 	Accent  string `json:"accent"`
+	Outfit  int    `json:"outfit"`
 }
 
 type Registration struct {
@@ -132,8 +134,8 @@ func uid(r *http.Request) int64 { return r.Context().Value(ctxKey{}).(int64) }
 
 func (a *api) loadUser(id int64) (User, error) {
 	var u User
-	err := a.db.QueryRow(`SELECT id, email, name, age, college, avatar, accent FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Email, &u.Name, &u.Age, &u.College, &u.Avatar, &u.Accent)
+	err := a.db.QueryRow(`SELECT id, email, name, age, college, avatar, accent, outfit FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Email, &u.Name, &u.Age, &u.College, &u.Avatar, &u.Accent, &u.Outfit)
 	return u, err
 }
 
@@ -257,8 +259,15 @@ func (a *api) me(w http.ResponseWriter, r *http.Request) {
 
 var avatars = map[string]bool{"nova": true, "rook": true, "sable": true, "pip": true}
 
+const outfitsPerAvatar = 3
+
+var hexColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
 func (a *api) setAvatar(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Avatar, Accent string }
+	var in struct {
+		Avatar, Accent string
+		Outfit         int
+	}
 	if !decode(w, r, &in) {
 		return
 	}
@@ -266,11 +275,15 @@ func (a *api) setAvatar(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "unknown avatar")
 		return
 	}
-	if len(in.Accent) != 7 || in.Accent[0] != '#' {
+	if !hexColour.MatchString(in.Accent) {
 		fail(w, http.StatusBadRequest, "accent must be a #rrggbb colour")
 		return
 	}
-	if _, err := a.db.Exec(`UPDATE users SET avatar = ?, accent = ? WHERE id = ?`, in.Avatar, in.Accent, uid(r)); err != nil {
+	if in.Outfit < 0 || in.Outfit >= outfitsPerAvatar {
+		fail(w, http.StatusBadRequest, "unknown outfit")
+		return
+	}
+	if _, err := a.db.Exec(`UPDATE users SET avatar = ?, accent = ?, outfit = ? WHERE id = ?`, in.Avatar, in.Accent, in.Outfit, uid(r)); err != nil {
 		serverError(w, err)
 		return
 	}

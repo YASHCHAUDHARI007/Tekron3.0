@@ -51,7 +51,7 @@ export default function AvatarPanel() {
     setBusy(true)
     setError('')
     try {
-      setUser(await api.setAvatar(draftAvatar, draftAccent))
+      setUser(await api.setAvatar(draftAvatar, draftAccent, 0))
       go('hub')
     } catch (err) {
       setError((err as Error).message)

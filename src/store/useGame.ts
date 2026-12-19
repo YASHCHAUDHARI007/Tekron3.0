@@ -20,6 +20,7 @@ type State = {
   // avatar picker draft; not persisted
   draftAvatar: string
   draftAccent: string
+  draftOutfit: number
 
   boot: () => Promise<void>
   signedIn: (u: User) => Promise<void>
@@ -34,6 +35,7 @@ type State = {
   toggleSound: () => void
   setDraftAvatar: (id: string) => void
   setDraftAccent: (hex: string) => void
+  setDraftOutfit: (i: number) => void
 }
 
 const homeFor = (u: User): View => (u.avatar ? 'hub' : 'avatar')
@@ -52,6 +54,7 @@ export const useGame = create<State>()(
       activeEventId: null,
       draftAvatar: 'nova',
       draftAccent: '#f2c14e',
+      draftOutfit: 0,
 
       boot: async () => {
         try {
@@ -67,7 +70,7 @@ export const useGame = create<State>()(
           events,
           registrations,
           view: homeFor(user),
-          ...(user.avatar ? { draftAvatar: user.avatar, draftAccent: user.accent } : {}),
+          ...(user.avatar ? { draftAvatar: user.avatar, draftAccent: user.accent, draftOutfit: user.outfit } : {}),
         })
       },
       signOut: async () => {
@@ -84,6 +87,7 @@ export const useGame = create<State>()(
       toggleSound: () => set((s) => ({ sound: !s.sound })),
       setDraftAvatar: (draftAvatar) => set({ draftAvatar }),
       setDraftAccent: (draftAccent) => set({ draftAccent }),
+      setDraftOutfit: (draftOutfit) => set({ draftOutfit }),
     }),
     {
       name: 'tekron-settings',

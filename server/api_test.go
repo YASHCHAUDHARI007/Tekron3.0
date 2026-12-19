@@ -44,7 +44,9 @@ func TestFlow(t *testing.T) {
 	call("POST", "/api/signup", `{"name":"Asha","age":9,"college":"NST","email":"a@x.io","password":"secret12"}`, 400)
 	call("POST", "/api/signup", `{"name":"Asha","age":20,"college":"NST","email":"a@x.io","password":"secret12"}`, 201)
 	call("POST", "/api/signup", `{"name":"Asha","age":20,"college":"NST","email":"A@x.io","password":"secret12"}`, 409)
-	call("PUT", "/api/me/avatar", `{"avatar":"nova","accent":"#ff8800"}`, 200)
+	call("PUT", "/api/me/avatar", `{"avatar":"nova","accent":"#zz8800"}`, 400)
+	call("PUT", "/api/me/avatar", `{"avatar":"nova","accent":"#ff8800","outfit":3}`, 400)
+	call("PUT", "/api/me/avatar", `{"avatar":"nova","accent":"#ff8800","outfit":2}`, 200)
 	call("POST", "/api/registrations", `{"eventId":"nope"}`, 400)
 	call("POST", "/api/registrations", `{"eventId":"an-sultans-arena"}`, 400) // needs a squad of 4
 	reg := call("POST", "/api/registrations", `{"eventId":"rt-sepia"}`, 201)
@@ -63,7 +65,7 @@ func TestFlow(t *testing.T) {
 	call("POST", "/api/signin", `{"email":"A@x.io","password":"secret12"}`, 429)  // locked per account, case-insensitive
 	call("POST", "/api/signin", `{"email":"nobody@x.io","password":"nope"}`, 401) // other accounts unaffected
 	call("POST", "/api/signin", `{"email":"not-an-email","password":"nope"}`, 401)
-	if me["avatar"] != "nova" || me["name"] != "Asha" {
+	if me["avatar"] != "nova" || me["name"] != "Asha" || me["outfit"] != 2.0 {
 		t.Fatalf("profile not persisted: %v", me)
 	}
 }

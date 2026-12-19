@@ -8,6 +8,7 @@ export type User = {
   college: string
   avatar: string // '' until picked
   accent: string
+  outfit: number // 0..2, palette variant of the avatar
 }
 
 export type FestEvent = {
@@ -60,7 +61,7 @@ export const api = {
   signIn: (b: { email: string; password: string }) => req<User>('POST', '/signin', b),
   signOut: () => req<void>('POST', '/signout'),
   me: () => req<User>('GET', '/me'),
-  setAvatar: (avatar: string, accent: string) => req<User>('PUT', '/me/avatar', { avatar, accent }),
+  setAvatar: (avatar: string, accent: string, outfit: number) => req<User>('PUT', '/me/avatar', { avatar, accent, outfit }),
   events: () => req<FestEvent[]>('GET', '/events'),
   registrations: () => req<Registration[]>('GET', '/registrations'),
   register: (b: { eventId: string; teamName?: string; teammates?: string[] }) =>

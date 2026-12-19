@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -70,6 +71,12 @@ func openDB(path string) (*sql.DB, error) {
 	db.SetMaxOpenConns(1) // sqlite has one writer; serialising avoids SQLITE_BUSY under load
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
+	}
+	// additive migrations for databases created before a column existed
+	for _, stmt := range []string{`ALTER TABLE users ADD COLUMN outfit INTEGER NOT NULL DEFAULT 0`} {
+		if _, err := db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return nil, err
+		}
 	}
 	return db, nil
 }
