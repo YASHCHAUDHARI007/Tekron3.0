@@ -9,3 +9,34 @@
 - View state machine lives in `src/store/useGame.ts`: boot → auth → avatar → hub → cockpit → world.
 - No external 3D assets: procedural geometry, instancing, custom GLSL, Points particles only.
 - `make dev` (Go :8080 + Vite :5173), `make test` (go test + tsc), `make build`.
+
+# 3D rules (from the threejs-* skills; every scene must follow these)
+**Frame loop**
+- Animate only in `useFrame((state, delta) => …)` by mutating refs. Never `setState` inside it; never use a separate rAF loop.
+- Use `delta` for motion, `state.clock.elapsedTime` (the property) for oscillations, never `getElapsedTime()`. Ease with `THREE.MathUtils.damp(cur, target, lambda, delta)`.
+- No allocations per frame: hoist `Vector3`/`Matrix4`/`Color` scratch objects to module scope or `useMemo`.
+- Store-driven values the loop needs: read with `useGame.getState()` inside `useFrame`, not via a hook subscription.
+
+**Draw calls & memory**
+- Repeating props (dunes, lamps, lanterns, buildings, windows) use one `InstancedMesh` per shape, with matrices set once in `useLayoutEffect`. Static clusters can be merged with `BufferGeometryUtils.mergeGeometries` per cluster.
+- Static scenery: `matrixAutoUpdate={false}` after placement.
+- Prefer opaque materials; keep transparent/additive layers few and small (fill rate). Double-sided transparent costs 2 draws (use `forceSinglePass`).
+- Shadows: no real-time shadow maps by default. Use drei `ContactShadows frames={1}` (baked) or a blob texture under characters. If a shadow light is ever used, set `shadows="percentage"` (not `true`) and tight shadow-camera bounds.
+- Lights: one hemisphere + one directional per scene; emissive materials + selective bloom for glow, not extra point lights.
+- Geometry/materials declared as JSX are disposed on unmount. Anything created with `new` in `useMemo` that is passed via props must be disposed in a `useEffect` cleanup.
+
+**Shaders**
+- `ShaderMaterial` (not Raw) for custom GLSL; leave `glslVersion` unset. End fragment shaders with `#include <tonemapping_fragment>` and `#include <colorspace_fragment>` unless the output is meant to be emissive/raw.
+- Never name uniforms `position`, `normal`, `uv`, `modelViewMatrix`, `cameraPosition`; uniform `opacity` must be declared and written by hand.
+- Create uniform objects once (`useMemo`) and update `.value` in `useFrame`. Don't toggle compile-time material flags (`transparent`, `side`, `flatShading`, …) at runtime.
+- On InstancedMesh with ShaderMaterial, apply `instanceMatrix` in the vertex shader.
+- Points/particles animated in the vertex shader (sand, steam, sparks) need `frustumCulled={false}` on that one object only. Size points with `gl_PointSize = size * (scale / -mvPosition.z)`.
+- Sky domes: `side={THREE.BackSide}`, `depthWrite={false}`, follow the camera.
+
+**Animation**
+- Avatars and props are procedural rigs (groups of primitives) animated in `useFrame`: idle bob/breath on absolute time, walk cycle phase driven by speed, blend weights damped. No glTF/AnimationMixer unless a real model is introduced.
+- Camera choreography uses GSAP timelines on refs/proxy objects, killed in effect cleanup.
+
+**Performance**
+- `Stage` caps dpr at 1.5 (1 on Balanced or when `PerformanceMonitor` declines). Don't override dpr inside scenes.
+- Check `gl.info.render.calls` while building a scene (target: < 150 draw calls per world).

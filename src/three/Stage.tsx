@@ -1,6 +1,6 @@
 import { Canvas } from '@react-three/fiber'
-import { AdaptiveEvents, Preload } from '@react-three/drei'
-import { Suspense, lazy } from 'react'
+import { AdaptiveEvents, PerformanceMonitor, Preload } from '@react-three/drei'
+import { Suspense, lazy, useState } from 'react'
 import { useGame } from '../store/useGame'
 
 // Each scene is its own chunk; unmounting it lets fiber dispose its geometries/materials.
@@ -28,15 +28,27 @@ function Scene() {
 
 export default function Stage() {
   const quality = useGame((s) => s.quality)
+  // PerformanceMonitor only reports; the dpr prop must come from React state or the Canvas re-applies it.
+  const [struggling, setStruggling] = useState(false)
+  const dpr: number | [number, number] = quality === 'balanced' || struggling ? 1 : [1, 1.5]
+
   return (
     <Canvas
       className="!fixed inset-0"
-      dpr={quality === 'high' ? [1, 1.5] : [1, 1]}
-      gl={{ antialias: quality === 'high', powerPreference: 'high-performance' }}
+      dpr={dpr}
+      // antialias is fixed at context creation; the HUD toggle changes dpr live
+      gl={{ antialias: quality === 'high', powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 50, near: 0.1, far: 600, position: [0, 3, 10] }}
     >
+      <PerformanceMonitor
+        flipflops={3}
+        onDecline={() => setStruggling(true)}
+        onIncline={() => setStruggling(false)}
+        onFallback={() => setStruggling(true)}
+      />
       <Suspense fallback={null}>
         <Scene />
+        {/* compiles every material once on mount so a scene's first frames don't stall on shader builds */}
         <Preload all />
       </Suspense>
       <AdaptiveEvents />
