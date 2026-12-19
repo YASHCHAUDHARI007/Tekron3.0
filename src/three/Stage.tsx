@@ -4,6 +4,7 @@ import { Suspense, lazy, useState } from 'react'
 import { useGame } from '../store/useGame'
 
 // Each scene is its own chunk; unmounting it lets fiber dispose its geometries/materials.
+const AuthBackdrop = lazy(() => import('../scenes/AuthBackdrop'))
 const AvatarSelect = lazy(() => import('../scenes/AvatarSelect'))
 const Hub = lazy(() => import('../scenes/Hub'))
 const Cockpit = lazy(() => import('../scenes/Cockpit'))
@@ -16,6 +17,7 @@ const worlds = { arabian: Arabian, retro: Retro, future: Future }
 function Scene() {
   const view = useGame((s) => s.view)
   const era = useGame((s) => s.era)
+  if (view === 'auth' || view === 'boot') return <AuthBackdrop />
   if (view === 'avatar') return <AvatarSelect />
   if (view === 'hub') return <Hub />
   if (view === 'cockpit') return <Cockpit />

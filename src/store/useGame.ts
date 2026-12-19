@@ -17,6 +17,9 @@ type State = {
   events: FestEvent[]
   registrations: Registration[]
   activeEventId: string | null
+  // avatar picker draft; not persisted
+  draftAvatar: string
+  draftAccent: string
 
   boot: () => Promise<void>
   signedIn: (u: User) => Promise<void>
@@ -29,6 +32,8 @@ type State = {
   setNavMode: (m: NavMode) => void
   setQuality: (q: Quality) => void
   toggleSound: () => void
+  setDraftAvatar: (id: string) => void
+  setDraftAccent: (hex: string) => void
 }
 
 const homeFor = (u: User): View => (u.avatar ? 'hub' : 'avatar')
@@ -45,6 +50,8 @@ export const useGame = create<State>()(
       events: [],
       registrations: [],
       activeEventId: null,
+      draftAvatar: 'nova',
+      draftAccent: '#f2c14e',
 
       boot: async () => {
         try {
@@ -55,7 +62,13 @@ export const useGame = create<State>()(
       },
       signedIn: async (user) => {
         const [events, registrations] = await Promise.all([api.events(), api.registrations()])
-        set({ user, events, registrations, view: homeFor(user) })
+        set({
+          user,
+          events,
+          registrations,
+          view: homeFor(user),
+          ...(user.avatar ? { draftAvatar: user.avatar, draftAccent: user.accent } : {}),
+        })
       },
       signOut: async () => {
         await api.signOut().catch(() => {})
@@ -69,6 +82,8 @@ export const useGame = create<State>()(
       setNavMode: (navMode) => set({ navMode }),
       setQuality: (quality) => set({ quality }),
       toggleSound: () => set((s) => ({ sound: !s.sound })),
+      setDraftAvatar: (draftAvatar) => set({ draftAvatar }),
+      setDraftAccent: (draftAccent) => set({ draftAccent }),
     }),
     {
       name: 'tekron-settings',

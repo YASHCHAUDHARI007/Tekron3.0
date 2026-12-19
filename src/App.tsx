@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useGame } from './store/useGame'
 import Stage from './three/Stage'
 import AuthScreen from './ui/AuthScreen'
+import AvatarPanel from './ui/AvatarPanel'
 import PhaseNav from './ui/PhaseNav'
 
 export default function App() {
@@ -15,7 +16,8 @@ export default function App() {
     <main className="fixed inset-0 overflow-hidden">
       <Stage />
       {view === 'auth' && <AuthScreen />}
-      {view !== 'boot' && view !== 'auth' && <PhaseNav />}
+      {view === 'avatar' && <AvatarPanel />}
+      {view !== 'boot' && view !== 'auth' && view !== 'avatar' && <PhaseNav />}
     </main>
   )
 }

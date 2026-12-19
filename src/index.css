@@ -45,3 +45,38 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Boarding pass: notched corners plus a notch where the stub tears off. */
+.pass {
+  --r: 16px;
+  --n: 13px;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-image:
+    radial-gradient(circle var(--r) at 0 0, #0000 97%, #000),
+    radial-gradient(circle var(--r) at 100% 0, #0000 97%, #000),
+    radial-gradient(circle var(--r) at 0 100%, #0000 97%, #000),
+    radial-gradient(circle var(--r) at 100% 100%, #0000 97%, #000),
+    radial-gradient(circle var(--n) at var(--ax) var(--ay), #0000 97%, #000),
+    radial-gradient(circle var(--n) at var(--bx) var(--by), #0000 97%, #000);
+  mask-image:
+    radial-gradient(circle var(--r) at 0 0, #0000 97%, #000),
+    radial-gradient(circle var(--r) at 100% 0, #0000 97%, #000),
+    radial-gradient(circle var(--r) at 0 100%, #0000 97%, #000),
+    radial-gradient(circle var(--r) at 100% 100%, #0000 97%, #000),
+    radial-gradient(circle var(--n) at var(--ax) var(--ay), #0000 97%, #000),
+    radial-gradient(circle var(--n) at var(--bx) var(--by), #0000 97%, #000);
+  /* mobile: stub on top, tear line horizontal */
+  --ax: 0;
+  --ay: 120px;
+  --bx: 100%;
+  --by: 120px;
+}
+@media (min-width: 768px) {
+  .pass {
+    --ax: 220px;
+    --ay: 0;
+    --bx: 220px;
+    --by: 100%;
+  }
+}
