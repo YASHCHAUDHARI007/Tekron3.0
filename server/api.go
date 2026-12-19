@@ -203,8 +203,8 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := clientKey(r, a.trustProxy)
-	ipKey, emailKey := "ip:"+ip, "email:"+email+"|"+ip
-	if !a.limiter.take(ipKey, emailKey) {
+	ipKey, emailKey, accountKey := "ip:"+ip, "email:"+email+"|"+ip, "account:"+email
+	if !a.limiter.take(ipKey, emailKey, accountKey) {
 		fail(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
 		return
 	}
@@ -225,6 +225,7 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	a.limiter.refund(ipKey) // successful sign-ins don't count against a shared campus IP
 	a.limiter.clear(emailKey)
+	a.limiter.clear(accountKey)
 	if err := a.startSession(w, r, id); err != nil {
 		serverError(w, err)
 		return

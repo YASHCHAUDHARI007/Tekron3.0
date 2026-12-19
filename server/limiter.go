@@ -14,7 +14,8 @@ import (
 const (
 	limitWindow   = 15 * time.Minute
 	maxPerIP      = 100
-	maxPerEmail   = 10
+	maxPerEmail   = 10 // per (email, IP)
+	maxPerAccount = 50 // per email across all IPs: slows distributed guessing; a lockout needs 50 tries
 	maxLimiterLen = 50_000
 )
 
@@ -30,8 +31,11 @@ type limiter struct {
 }
 
 func limitFor(key string) int {
-	if strings.HasPrefix(key, "email:") {
+	switch {
+	case strings.HasPrefix(key, "email:"):
 		return maxPerEmail
+	case strings.HasPrefix(key, "account:"):
+		return maxPerAccount
 	}
 	return maxPerIP
 }
