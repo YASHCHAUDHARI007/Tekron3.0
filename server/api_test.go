@@ -15,7 +15,7 @@ func TestFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := newServer(db, "")
+	h, err := newServer(db, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +57,11 @@ func TestFlow(t *testing.T) {
 	call("GET", "/api/me", "", 401)
 	call("POST", "/api/signin", `{"email":"a@x.io","password":"wrong"}`, 401)
 	me := call("POST", "/api/signin", `{"email":"a@x.io","password":"secret12"}`, 200)
-	for range maxFailures - 1 { // one failure already counted above
-		call("POST", "/api/signin", `{"email":"nobody@x.io","password":"nope"}`, 401)
+	for range maxPerEmail {
+		call("POST", "/api/signin", `{"email":"a@x.io","password":"nope"}`, 401)
 	}
-	call("POST", "/api/signin", `{"email":"a@x.io","password":"secret12"}`, 429)
+	call("POST", "/api/signin", `{"email":"A@x.io","password":"secret12"}`, 429)  // locked per account, case-insensitive
+	call("POST", "/api/signin", `{"email":"nobody@x.io","password":"nope"}`, 401) // other accounts unaffected
 	if me["avatar"] != "nova" || me["name"] != "Asha" {
 		t.Fatalf("profile not persisted: %v", me)
 	}

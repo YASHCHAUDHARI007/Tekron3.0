@@ -8,11 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"net"
 	"net/http"
 	"net/mail"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -29,60 +27,8 @@ type api struct {
 	events    map[string]Event
 	eventList []Event
 	limiter   limiter
-}
-
-// limiter counts failed sign-ins per client IP in a fixed window.
-// shortcut: in-memory and keyed on RemoteAddr; behind a proxy, key on the trusted forwarded IP instead.
-type limiter struct {
-	mu   sync.Mutex
-	hits map[string]*window
-}
-
-type window struct {
-	n     int
-	reset time.Time
-}
-
-const (
-	maxFailures   = 10
-	failureWindow = 15 * time.Minute
-)
-
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
-
-func (l *limiter) blocked(ip string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	w := l.hits[ip]
-	return w != nil && time.Now().Before(w.reset) && w.n >= maxFailures
-}
-
-func (l *limiter) fail(ip string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.hits == nil {
-		l.hits = map[string]*window{}
-	}
-	now := time.Now()
-	if len(l.hits) > 10000 { // drop expired entries so the map can't grow without bound
-		for k, w := range l.hits {
-			if now.After(w.reset) {
-				delete(l.hits, k)
-			}
-		}
-	}
-	w := l.hits[ip]
-	if w == nil || now.After(w.reset) {
-		w = &window{reset: now.Add(failureWindow)}
-		l.hits[ip] = w
-	}
-	w.n++
+	// trustProxy takes the client IP from the right-most X-Forwarded-For entry (set only behind a proxy you control).
+	trustProxy bool
 }
 
 // dummyHash keeps sign-in timing the same whether or not the email exists.
@@ -247,18 +193,19 @@ func (a *api) signUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
-	if a.limiter.blocked(ip) {
-		fail(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
-		return
-	}
 	var in struct{ Email, Password string }
 	if !decode(w, r, &in) {
 		return
 	}
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	ipKey, emailKey := "ip:"+clientKey(r, a.trustProxy), "email:"+email
+	if !a.limiter.take(ipKey, emailKey) {
+		fail(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
+		return
+	}
 	var id int64
 	var hash []byte
-	err := a.db.QueryRow(`SELECT id, password_hash FROM users WHERE email = ?`, strings.TrimSpace(in.Email)).Scan(&id, &hash)
+	err := a.db.QueryRow(`SELECT id, password_hash FROM users WHERE email = ?`, email).Scan(&id, &hash)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		serverError(w, err)
 		return
@@ -268,10 +215,11 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 		hash = dummyHash
 	}
 	if bcrypt.CompareHashAndPassword(hash, []byte(in.Password)) != nil || !found {
-		a.limiter.fail(ip)
 		fail(w, http.StatusUnauthorized, "wrong email or password")
 		return
 	}
+	a.limiter.refund(ipKey) // successful sign-ins don't count against a shared campus IP
+	a.limiter.clear(emailKey)
 	if err := a.startSession(w, r, id); err != nil {
 		serverError(w, err)
 		return

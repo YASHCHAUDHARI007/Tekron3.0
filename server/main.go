@@ -74,12 +74,12 @@ func openDB(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-func newServer(db *sql.DB, staticDir string) (http.Handler, error) {
+func newServer(db *sql.DB, staticDir string, trustProxy bool) (http.Handler, error) {
 	var events []Event
 	if err := json.Unmarshal(eventsJSON, &events); err != nil {
 		return nil, err
 	}
-	a := &api{db: db, events: map[string]Event{}, eventList: events}
+	a := &api{db: db, events: map[string]Event{}, eventList: events, trustProxy: trustProxy}
 	for _, e := range events {
 		a.events[e.ID] = e
 	}
@@ -103,6 +103,7 @@ func main() {
 	addr := flag.String("addr", ":8080", "listen address")
 	dbPath := flag.String("db", "tekron.db", "sqlite file")
 	static := flag.String("static", "", "serve the built frontend from this directory (e.g. ../dist)")
+	trustProxy := flag.Bool("trust-proxy", false, "take client IP from X-Forwarded-For (only behind your own reverse proxy)")
 	flag.Parse()
 
 	db, err := openDB(*dbPath)
@@ -111,7 +112,7 @@ func main() {
 	}
 	defer db.Close()
 
-	h, err := newServer(db, *static)
+	h, err := newServer(db, *static, *trustProxy)
 	if err != nil {
 		log.Fatal(err)
 	}
