@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 // One shared rAF loop for the whole app. Subscribers mutate DOM/canvas directly; never set React state per frame.
 export type Tick = (dt: number, t: number) => void
@@ -31,7 +31,9 @@ export function subscribe(fn: Tick) {
 /** Run `fn` every frame while the component is mounted; always calls the latest closure. */
 export function useTick(fn: Tick) {
   const ref = useRef(fn)
-  ref.current = fn
+  useLayoutEffect(() => {
+    ref.current = fn
+  })
   useEffect(() => subscribe((dt, t) => ref.current(dt, t)), [])
 }
 
