@@ -1,3 +1,5 @@
+import { createDemoApi } from './demoApi'
+
 export type Era = 'arabian' | 'retro' | 'future'
 
 export type User = {
@@ -43,19 +45,24 @@ export class ApiError extends Error {
 }
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch('/api' + path, {
-    method,
-    credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  let res: Response
+  try {
+    res = await fetch('/api' + path, {
+      method,
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, "Can't reach the Tekron server. Check your connection and try again.")
+  }
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, data.error ?? `request failed (${res.status})`)
   return data as T
 }
 
-export const api = {
+const httpApi = {
   signUp: (b: { name: string; age: number; college: string; email: string; password: string }) =>
     req<User>('POST', '/signup', b),
   signIn: (b: { email: string; password: string }) => req<User>('POST', '/signin', b),
@@ -67,3 +74,5 @@ export const api = {
   register: (b: { eventId: string; teamName?: string; teammates?: string[] }) =>
     req<Registration>('POST', '/registrations', b),
 }
+
+export const api = import.meta.env.VITE_DEMO_MODE === 'true' ? createDemoApi(ApiError) : httpApi

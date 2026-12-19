@@ -186,6 +186,11 @@ export default function AuthScreen() {
             >
               {busy ? 'Working' : mode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
+            {import.meta.env.VITE_DEMO_MODE === 'true' && (
+              <p className="mt-3 text-xs text-mute">
+                Preview build: this isn't connected to the Tekron server. Profiles and practice registrations stay in this browser and don't count as real sign-ups.
+              </p>
+            )}
           </form>
         </motion.div>
       </div>

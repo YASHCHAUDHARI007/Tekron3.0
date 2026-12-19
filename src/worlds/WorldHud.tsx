@@ -33,7 +33,7 @@ export default function WorldHud({ era, rideLabel, riding, busy, onReturn, onTog
   return (
     <>
       <div className="pointer-events-none fixed left-3 top-3 z-20 sm:left-5 sm:top-5">
-        <div className="rounded-r-xl border-l-4 py-1.5 pl-3 pr-5" style={{ background: `${e.colors.bg}d9`, borderColor: e.colors.main }}>
+        <div className="rounded-xl border px-4 py-1.5" style={{ background: `${e.colors.bg}d9`, borderColor: `${e.colors.main}80` }}>
           <p className={`${e.font} text-2xl leading-none`} style={{ color: e.colors.text }}>
             {e.name}
           </p>
