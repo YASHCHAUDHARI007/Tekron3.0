@@ -1,38 +1,36 @@
 import { Suspense, lazy, useEffect } from 'react'
-import WarpCanvas from './engine/WarpCanvas'
 import { useGame } from './store/useGame'
-import AuthScreen from './ui/AuthScreen'
-import AvatarPicker from './ui/AvatarPicker'
+import Backdrop from './art/Backdrop'
+import Host from './scenes/Host'
 
-const Hub = lazy(() => import('./scenes/hub/Hub'))
-const Cockpit = lazy(() => import('./scenes/cockpit/Cockpit'))
-// shortcut: every era shows the under-construction screen until its world is built (Phase 4+)
-const WorldScene = lazy(() => import('./worlds/Placeholder'))
+const Machine = lazy(() => import('./scenes/machine/Machine'))
+const EraPage = lazy(() => import('./scenes/EraPage'))
 
 export default function App() {
   const view = useGame((s) => s.view)
-  const boot = useGame((s) => s.boot)
-  const accent = useGame((s) => s.draftAccent)
+  const sound = useGame((s) => s.sound)
   useEffect(() => {
-    boot()
-  }, [boot])
+    void useGame.getState().boot()
+  }, [])
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">
-      {(view === 'boot' || view === 'auth' || view === 'avatar') && (
-        <div className="absolute inset-0">
-          <WarpCanvas {...(view === 'avatar' ? { glow: accent, speed: 0.1 } : {})} />
-        </div>
-      )}
-      <Suspense fallback={null}>
-        {view === 'hub' && <Hub />}
-        {view === 'cockpit' && <Cockpit />}
-        {view === 'world' && <WorldScene />}
+      {view === 'boot' && <Backdrop />}
+      {view === 'host' && <Host />}
+      <Suspense fallback={<div className="absolute inset-0 bg-ink" />}>
+        {view === 'machine' && <Machine />}
+        {view === 'era' && <EraPage />}
       </Suspense>
-      {view === 'auth' && <AuthScreen />}
-      {view === 'avatar' && <AvatarPicker />}
-      {import.meta.env.VITE_DEMO_MODE === 'true' && view !== 'auth' && (
-        <p className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-full border border-brass/50 bg-ink/85 px-3 py-1 text-xs text-paper">
+      <button
+        type="button"
+        aria-pressed={sound}
+        onClick={() => useGame.getState().toggleSound()}
+        className="fixed right-3 top-3 z-40 min-h-11 cursor-pointer border-2 border-mute/50 bg-ink/70 px-3 text-sm text-paper hover:border-signal"
+      >
+        Sound {sound ? 'on' : 'off'}
+      </button>
+      {import.meta.env.VITE_DEMO_MODE === 'true' && (
+        <p className="pointer-events-none fixed bottom-1 left-1/2 z-50 -translate-x-1/2 rounded-full border border-brass/50 bg-ink/85 px-3 py-1 text-xs text-paper">
           Preview build: not connected to the Tekron server
         </p>
       )}

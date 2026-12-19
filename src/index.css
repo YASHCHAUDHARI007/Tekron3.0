@@ -80,84 +80,31 @@ body {
   }
 }
 
-/* Boarding pass: notched corners plus a notch where the stub tears off. */
-.pass {
-  --r: 16px;
-  --n: 13px;
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  -webkit-mask-image:
-    radial-gradient(circle var(--r) at 0 0, #0000 97%, #000),
-    radial-gradient(circle var(--r) at 100% 0, #0000 97%, #000),
-    radial-gradient(circle var(--r) at 0 100%, #0000 97%, #000),
-    radial-gradient(circle var(--r) at 100% 100%, #0000 97%, #000),
-    radial-gradient(circle var(--n) at var(--ax) var(--ay), #0000 97%, #000),
-    radial-gradient(circle var(--n) at var(--bx) var(--by), #0000 97%, #000);
-  mask-image:
-    radial-gradient(circle var(--r) at 0 0, #0000 97%, #000),
-    radial-gradient(circle var(--r) at 100% 0, #0000 97%, #000),
-    radial-gradient(circle var(--r) at 0 100%, #0000 97%, #000),
-    radial-gradient(circle var(--r) at 100% 100%, #0000 97%, #000),
-    radial-gradient(circle var(--n) at var(--ax) var(--ay), #0000 97%, #000),
-    radial-gradient(circle var(--n) at var(--bx) var(--by), #0000 97%, #000);
-  /* mobile: stub on top, tear line horizontal */
-  --ax: 0;
-  --ay: 120px;
-  --bx: 100%;
-  --by: 120px;
-}
-@media (min-width: 768px) {
-  .pass {
-    --ax: 220px;
-    --ay: 0;
-    --bx: 220px;
-    --by: 100%;
-  }
-}
+/* Chitrangda idle motion: transform and opacity only */
+.chit { transform-origin: 50% 100%; }
+.chit-breathe { transform-origin: 180px 740px; animation: chit-breathe 4.2s ease-in-out infinite; }
+.chit-sway { transform-origin: 226px 90px; animation: chit-sway 5s ease-in-out infinite; }
+.chit-gesture { transform-origin: 90px 322px; animation: chit-gesture 4.6s ease-in-out infinite; }
+.chit-holo { animation: chit-float 3.4s ease-in-out infinite; }
+.chit-led { animation: chit-led 1.6s steps(2) infinite; }
+.chit-lid { transform-box: fill-box; transform-origin: 50% 0; animation: chit-blink 5.5s infinite; }
+@keyframes chit-breathe { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1.006, 1.012); } }
+@keyframes chit-sway { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(2.4deg); } }
+@keyframes chit-gesture { 0%,100% { transform: rotate(0deg); } 40% { transform: rotate(-9deg); } 70% { transform: rotate(4deg); } }
+@keyframes chit-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes chit-led { 50% { opacity: .25; } }
+@keyframes chit-blink { 0%,92%,100% { transform: scaleY(0); } 94%,96% { transform: scaleY(1); } }
 
-/* Avatar picker: ambient and one-shot motion, transform and opacity only. */
-@keyframes sparkle-rise {
-  0% { transform: translate3d(0, 0, 0) scale(0.4); opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: translate3d(var(--sx, 0px), -150px, 0) scale(1); opacity: 0; }
-}
-.sparkle {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, #fff 0 30%, var(--accent) 60%, transparent 72%);
-  opacity: 0;
-  animation: sparkle-rise var(--d, 4s) var(--dl, 0s) infinite ease-out;
-}
-@keyframes ring-breathe {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
-}
-.ring-breathe { animation: ring-breathe 3.2s ease-in-out infinite; }
-@keyframes ring-flash {
-  0% { transform: scale(0.7); opacity: 0.95; }
-  100% { transform: scale(1.5); opacity: 0; }
-}
-.ring-flash {
-  position: absolute;
-  border: 3px solid var(--accent);
-  border-radius: 50%;
-  opacity: 0;
-  animation: ring-flash 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@keyframes burst {
-  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
-  100% { transform: translate3d(var(--dx), var(--dy), 0) scale(0.2); opacity: 0; }
-}
-.burst {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border-radius: 9999px;
-  animation: burst 0.9s cubic-bezier(0.1, 0.7, 0.3, 1) both;
-}
+/* Backdrop drift and the dialogue advance marker */
+.bd-drift { animation: bd-drift 90s linear infinite alternate; }
+.bd-drift-slow { animation: bd-drift 140s linear infinite alternate; }
+@keyframes bd-drift { to { transform: translateX(-60px); } }
+.bd-drone { animation: bd-drone 14s linear infinite; }
+@keyframes bd-drone { 0% { transform: translate3d(0,0,0); opacity: 0; } 10%,90% { opacity: 1; } 100% { transform: translate3d(220px,-30px,0); opacity: 0; } }
+.dlg-next { animation: dlg-next 0.9s ease-in-out infinite; }
+@keyframes dlg-next { 50% { transform: translateY(4px); } }
+.era-in { pointer-events: none; animation: era-in 1.1s ease-out forwards; }
+@keyframes era-in { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
-  .sparkle, .burst, .ring-flash { display: none; }
+  .bd-drone { display: none; }
 }
