@@ -9,7 +9,7 @@ export const QUICK_ANSWERS: Record<(typeof QUICK_PROMPTS)[number], string> = {
   'Tell me about the 3 eras':
     'There are three destinations.\n0850, Arabian Nights: lantern markets and moonlit dunes.\n1920, Retro 1900s: gaslight, brass and sepia streets.\n2199, the Future: glass towers and quiet starlanes.\nPick EVENTS, then an era, and I will see you on the other side.',
   'How do I register?':
-    "Registration isn't open yet. When it opens, you'll register from this lab, and I'll point you to it as soon as it is live.",
+    "You can create your crew account now: type register, or use REGISTER at the top right. Event registration opens era by era once the schedule is out, and your events will show on your profile.",
   'Schedule & venue':
     "The schedule and venue haven't been announced yet. They will appear in the lab once they're confirmed, so check back soon.",
 }

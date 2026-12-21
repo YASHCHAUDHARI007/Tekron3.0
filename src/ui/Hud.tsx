@@ -1,5 +1,6 @@
 import { skip } from '../lab/cinematic'
 import { useApp } from '../store/useApp'
+import AuthButton from './AuthButton'
 import LiverySelect from './LiverySelect'
 import Lockup from './Lockup'
 
@@ -15,8 +16,9 @@ export default function Hud() {
         <Lockup />
       </header>
       <LiverySelect />
-      <div className="fixed right-3 top-3 z-[60] flex gap-2 sm:right-6 sm:top-6">
+      <div className="fixed right-3 top-3 z-[60] flex items-center gap-3 sm:right-6 sm:top-6">
         {phase === 'warp' && <button type="button" className="btn" onClick={skip}>Skip</button>}
+        <AuthButton />
         <button type="button" className="icon-btn" aria-pressed={sound} aria-label={sound ? 'Sound on' : 'Sound off'} onClick={() => useApp.getState().toggleSound()}>
           <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
             <path d="M3 8v4h3l4 3V5L6 8H3Z" fill="currentColor" />

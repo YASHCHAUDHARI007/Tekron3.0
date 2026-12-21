@@ -7,6 +7,7 @@ import Hud from './ui/Hud'
 import Navigation from './ui/Navigation'
 import Arrival from './ui/Arrival'
 import Preloader from './ui/Preloader'
+import Profile from './ui/Profile'
 import { useApp } from './store/useApp'
 
 const Lab = lazy(() => import('./lab/Lab'))
@@ -30,6 +31,7 @@ export default function App() {
       <EraSelect />
       <Arrival />
       <DrawerHost />
+      <Profile />
       <Chitrangda />
       <Hud />
       <Preloader />

@@ -5,6 +5,7 @@ import { LIVERY_KEY, savedLivery, type LiveryId } from '../config/shipLiveries'
 
 // hub -> era (era select) -> warp (the five-beat cutscene) -> arrival
 export type Phase = 'hub' | 'era' | 'warp' | 'arrival'
+export type ChatMode = 'chat' | 'login' | 'register'
 export type Drawer = 'COMPETITIONS' | 'GALLERY' | 'ABOUT' | 'SPONSORS' | 'CONTACT' | 'HOSPITALITY'
 
 type State = {
@@ -12,6 +13,8 @@ type State = {
   era: EraId | null
   drawer: Drawer | null
   chat: boolean
+  chatMode: ChatMode // what Chitrangda is doing when the stage opens
+  profile: boolean // crew profile overlay
   loadError: boolean
   ready: boolean // 3D scene loaded and drawing; lifts the preloader
   sound: boolean
@@ -26,6 +29,8 @@ export const useApp = create<State>()((set, get) => ({
   era: null,
   drawer: null,
   chat: false,
+  chatMode: 'chat',
+  profile: false,
   loadError: false,
   ready: false,
   sound: false,

@@ -4,7 +4,10 @@ import { GREETING, QUICK_PROMPTS } from './knowledge'
 import { reducedMotion } from '../lab/rig'
 import { sfx } from '../lib/sound'
 import { askChitrangda, type ChatMessage } from './service'
-import { useApp } from '../store/useApp'
+import { useApp, type ChatMode } from '../store/useApp'
+import { zoom } from '../lab/cinematic'
+import { useAuth } from '../services/AuthContext'
+import { AVATARS, EMAIL_RE, MIN_PASSWORD, USERNAME_RE, emailTaken, firstName, normUsername, usernameTaken, type NewUser } from '../services/authService'
 
 const AVATAR = '/images/chitrangda-avatar.png'
 const FIGURE = '/images/chitrangda/idle.webp'
@@ -31,7 +34,35 @@ function Ring() {
   )
 }
 
+// Account flows: one question per step. ask() is her line; check() returns an error line, or null to move on.
+type RegKey = Exclude<keyof NewUser, 'avatar'> | 'avatar'
+type RegStep = { key: RegKey; ask: (d: Partial<NewUser>) => string; check?: (v: string) => Promise<string | null> | string | null }
+const REGISTER: RegStep[] = [
+  { key: 'fullName', ask: () => "Welcome to Tekron 3.0! Let's get your crew credentials set up. First, what's your full name?",
+    check: (v) => (v.length < 2 ? 'I need your full name to set up the account. What should I call you?' : null) },
+  { key: 'email', ask: (d) => `Nice to meet you, ${firstName({ fullName: d.fullName ?? '' })}. What's your email address?`,
+    check: async (v) => (!EMAIL_RE.test(v) ? "That doesn't look like an email address. Try something like name@college.edu." : (await emailTaken(v)) ? 'That email already has a crew account. Use another one, or switch to login.' : null) },
+  { key: 'college', ask: () => 'Which college or university are you joining us from?',
+    check: (v) => (v.length < 2 ? 'Which college or university is that? Type its name.' : null) },
+  { key: 'username', ask: () => 'Pick a username: 3 to 20 lowercase letters, numbers or underscores.',
+    check: async (v) => (!USERNAME_RE.test(normUsername(v)) ? 'Usernames use 3 to 20 letters, numbers or underscores, no spaces. Try another.' : (await usernameTaken(v)) ? 'That username is taken. Try another one.' : null) },
+  { key: 'avatar', ask: () => 'Select your space-time chrononaut avatar:' },
+  { key: 'password', ask: () => `Last step: choose a password of at least ${MIN_PASSWORD} characters.`,
+    check: (v) => (v.length < MIN_PASSWORD ? `That's too short. Passwords need at least ${MIN_PASSWORD} characters.` : null) },
+]
+const LOGIN_ASK = ['Welcome back! Please enter your username or email to access your Tekron 3.0 account.', 'Got it. Now enter your password.']
+const MASK = '••••••••'
+type Flow = { mode: 'chat' } | { mode: 'register'; step: number; data: Partial<NewUser> } | { mode: 'login'; step: number; id: string }
+type Action = { label: string; run: () => void }
+
 function Stage({ onClose }: { onClose: () => void }) {
+  const auth = useAuth()
+  const mode = useApp((s) => s.chatMode)
+  const [flow, setFlowState] = useState<Flow>({ mode: 'chat' })
+  const flowRef = useRef<Flow>(flow)
+  const setFlow = (f: Flow) => { flowRef.current = f; setFlowState(f) }
+  const [actions, setActions] = useState<Action[]>([])
+  const [reveal, setReveal] = useState(false)
   const [log, setLog] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
   const [speaking, setSpeaking] = useState(false)
@@ -80,18 +111,97 @@ function Stage({ onClose }: { onClose: () => void }) {
     setSpeaking(false)
   }
 
+  // Shows the user's line (masked for passwords), lets her think for a beat, then speaks what answer() returns.
+  async function turn(shown: string, answer: (history: ChatMessage[]) => Promise<string>) {
+    if (speaking) { skip.current = true; await talking.current } // a new question cuts her line short
+    const history = [...thread.current, { role: 'user' as const, content: shown }]
+    setLog(history)
+    setDraft('')
+    setActions([])
+    setBusy(true)
+    const [line] = await Promise.all([answer(history), sleep(450)])
+    if (!alive.current) return
+    setBusy(false)
+    await speak(history, line)
+  }
+
+  // Starts an account flow; her first question follows whatever is already on screen.
+  async function start(m: Exclude<ChatMode, 'chat'>) {
+    if (speaking) { skip.current = true; await talking.current }
+    setActions([])
+    setReveal(false)
+    if (m === 'login' && auth.user) {
+      setFlow({ mode: 'chat' })
+      return speak(thread.current, `You're already logged in, ${firstName(auth.user)}. Open your profile from the avatar at the top right.`)
+    }
+    setFlow(m === 'register' ? { mode: 'register', step: 0, data: {} } : { mode: 'login', step: 0, id: '' })
+    requestAnimationFrame(() => input.current?.focus())
+    return speak(thread.current, m === 'register' ? REGISTER[0].ask({}) : LOGIN_ASK[0])
+  }
+  const cancel = () => { setFlow({ mode: 'chat' }); setActions([]); void speak(thread.current, 'No problem. Ask me anything about Tekron 3.0.') }
+  const toLab = () => onClose()
+  const toProfile = () => useApp.getState().set({ chat: false, chatMode: 'chat', profile: true })
+  const toEvents = () => { zoom(1); useApp.getState().set({ phase: 'era', chat: false, chatMode: 'chat' }) }
+
+  async function answerRegister(f: Extract<Flow, { mode: 'register' }>, v: string, shown: string) {
+    const step = REGISTER[f.step]
+    await turn(shown, async () => {
+      const err = (await step.check?.(v)) ?? null
+      if (err) return err
+      const data = { ...f.data, [step.key]: step.key === 'username' ? normUsername(v) : v }
+      if (f.step < REGISTER.length - 1) {
+        setFlow({ mode: 'register', step: f.step + 1, data })
+        if (REGISTER[f.step + 1].key === 'password') setReveal(false)
+        return REGISTER[f.step + 1].ask(data)
+      }
+      try {
+        const u = await auth.register(data as NewUser)
+        setFlow({ mode: 'chat' })
+        setActions([{ label: 'OPEN MY PROFILE', run: toProfile }, { label: 'BACK TO TIME LAB', run: toLab }])
+        return `All set, ${firstName(u)}! Your Tekron 3.0 crew credentials are active and you are logged in.`
+      } catch (e) {
+        setFlow({ mode: 'chat' })
+        setActions([{ label: 'START AGAIN', run: () => void start('register') }])
+        return `I couldn't save that account: ${(e as Error).message}`
+      }
+    })
+    requestAnimationFrame(() => input.current?.focus())
+  }
+
+  async function answerLogin(f: Extract<Flow, { mode: 'login' }>, v: string, shown: string) {
+    await turn(shown, async () => {
+      if (f.step === 0) { setFlow({ mode: 'login', step: 1, id: v }); setReveal(false); return LOGIN_ASK[1] }
+      const u = await auth.login(f.id, v)
+      setFlow({ mode: 'chat' })
+      if (!u) {
+        setActions([{ label: 'TRY AGAIN', run: () => void start('login') }, { label: 'REGISTER', run: () => void start('register') }])
+        return "Hmm, that username or password didn't match our records. Want to try again or register a new account?"
+      }
+      setActions([{ label: 'VIEW PROFILE', run: toProfile }, { label: 'EXPLORE EVENTS', run: toEvents }])
+      return `Okay, you are logged in! Welcome back, ${firstName(u)}.`
+    })
+    requestAnimationFrame(() => input.current?.focus())
+  }
+
   async function send(text: string) {
     const q = text.trim()
     if (!q || busy) return
-    if (speaking) { skip.current = true; await talking.current } // a new question cuts her line short
-    const history = [...thread.current, { role: 'user' as const, content: q }]
-    setLog(history)
-    setDraft('')
-    setBusy(true)
-    const [answer] = await Promise.all([askChitrangda(q, history), sleep(450)])
-    if (!alive.current) return
-    setBusy(false)
-    await speak(history, answer)
+    const f = flowRef.current
+    const secret = (f.mode === 'register' && REGISTER[f.step].key === 'password') || (f.mode === 'login' && f.step === 1)
+    if (f.mode === 'register') return answerRegister(f, secret ? text : q, secret ? MASK : q)
+    if (f.mode === 'login') return answerLogin(f, secret ? text : q, secret ? MASK : q)
+    // typing the word itself switches into the flow
+    if (/^(log ?in|sign ?in)$/i.test(q) || /^(register|sign ?up)$/i.test(q)) {
+      setLog([...thread.current, { role: 'user', content: q }])
+      thread.current = [...thread.current, { role: 'user', content: q }]
+      setDraft('')
+      return start(/^(log ?in|sign ?in)$/i.test(q) ? 'login' : 'register')
+    }
+    await turn(q, (history) => askChitrangda(q, history))
+  }
+  const pickAvatar = (a: NewUser['avatar']) => {
+    const f = flowRef.current
+    if (f.mode === 'register' && !busy) void answerRegister(f, a, AVATARS[a].label)
   }
   const submit = (e: FormEvent) => { e.preventDefault(); void send(draft) }
 
@@ -99,11 +209,24 @@ function Stage({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     alive.current = true
     MOUTHS.forEach((src) => { new Image().src = src })
-    const t = setTimeout(() => { input.current?.focus(); void speak([], GREETING) }, 380)
+    const t = setTimeout(() => {
+      input.current?.focus()
+      if (mode === 'chat') void speak([], auth.user ? `Welcome back, ${firstName(auth.user)}! How can I help you navigate Tekron 3.0 today?` : GREETING)
+    }, 380)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => { alive.current = false; clearTimeout(t); window.removeEventListener('keydown', onKey) }
   }, [])
+
+  // LOGIN / REGISTER (on opening, or pressed while she is open) starts that flow, then the request is cleared so the
+  // same button works again later
+  const first = useRef(true)
+  useEffect(() => {
+    if (mode === 'chat') return
+    const t = setTimeout(() => { useApp.getState().set({ chatMode: 'chat' }); void start(mode) }, first.current ? 380 : 0)
+    first.current = false
+    return () => clearTimeout(t)
+  }, [mode])
 
   // Damped pointer parallax: she shifts a few pixels with the viewer, as if standing in the room.
   useEffect(() => {
@@ -123,6 +246,22 @@ function Stage({ onClose }: { onClose: () => void }) {
   }, [])
 
   const last = log.length - 1
+  const avatarStep = flow.mode === 'register' && REGISTER[flow.step].key === 'avatar'
+  // the input adapts to the question: email keyboard, masked password, autofill hints for password managers
+  const field = flow.mode === 'register'
+    ? ({
+        fullName: { label: 'Full name', placeholder: 'Full name', type: 'text', auto: 'name', secret: false },
+        email: { label: 'Email address', placeholder: 'name@college.edu', type: 'email', auto: 'email', secret: false },
+        college: { label: 'College or university', placeholder: 'College or university', type: 'text', auto: 'organization', secret: false },
+        username: { label: 'Username', placeholder: 'username', type: 'text', auto: 'username', secret: false },
+        avatar: { label: 'Avatar', placeholder: '', type: 'text', auto: 'off', secret: false },
+        password: { label: 'Password', placeholder: `At least ${MIN_PASSWORD} characters`, type: 'text', auto: 'new-password', secret: true },
+      } as const)[REGISTER[flow.step].key]
+    : flow.mode === 'login'
+      ? flow.step === 0
+        ? { label: 'Username or email', placeholder: 'Username or email', type: 'text', auto: 'username', secret: false }
+        : { label: 'Password', placeholder: 'Password', type: 'text', auto: 'current-password', secret: true }
+      : { label: 'Message Chitrangda', placeholder: 'Ask about eras, events, registration…', type: 'text', auto: 'off', secret: false }
   return (
     <>
       <motion.div className="chit-scrim" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.34, ease: EASE }} />
@@ -164,6 +303,16 @@ function Stage({ onClose }: { onClose: () => void }) {
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" /></svg>
           </button>
         </header>
+        {flow.mode !== 'chat' && (
+          <div className="chit-flow">
+            <span className="chit-step">{flow.mode === 'register' ? `STEP ${flow.step + 1} / ${REGISTER.length}` : `LOGIN · STEP ${flow.step + 1} / 2`}</span>
+            <span className="flex-1" />
+            {flow.mode === 'register'
+              ? <button type="button" onClick={() => void start('login')}>Switch to Login</button>
+              : <button type="button" onClick={() => void start('register')}>New here? Register</button>}
+            <button type="button" onClick={cancel}>Cancel</button>
+          </div>
+        )}
         <div className="chit-log">
           {log.map((m, i) => (
             m.role === 'user'
@@ -174,16 +323,44 @@ function Stage({ onClose }: { onClose: () => void }) {
           <div ref={end} />
         </div>
         <p className="sr-only" aria-live="polite">{speaking || !said ? '' : said}</p>
-        {log.length <= 1 && (
+        {actions.length > 0 && !speaking && (
+          <div className="chips">
+            {actions.map((a) => <button key={a.label} type="button" className="chip chip-act" onClick={a.run}>{a.label}</button>)}
+          </div>
+        )}
+        {flow.mode === 'chat' && actions.length === 0 && log.length <= 1 && (
           <div className="chips">
             {QUICK_PROMPTS.map((q) => <button key={q} type="button" className="chip" onClick={() => void send(q)}>{q}</button>)}
           </div>
         )}
-        <form className="chit-form" onSubmit={submit}>
-          <label htmlFor="chit-input" className="sr-only">Message Chitrangda</label>
-          <input id="chit-input" ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask about eras, events, registration…" autoComplete="off" maxLength={300} />
-          <button type="submit" className="chit-send" disabled={busy || !draft.trim()}>SEND</button>
-        </form>
+        {avatarStep ? (
+          <div className="chit-avatars" role="group" aria-label="Choose your chrononaut avatar">
+            {(Object.keys(AVATARS) as NewUser['avatar'][]).map((a) => (
+              <button key={a} type="button" className="avatar-card" disabled={busy || speaking} onClick={() => pickAvatar(a)}>
+                <img className="pixel" src={AVATARS[a].src} alt="" width={84} height={84} />
+                <span>{AVATARS[a].label}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <form className="chit-form" onSubmit={submit} noValidate>
+            <label htmlFor="chit-input" className="sr-only">{field.label}</label>
+            <input
+              id="chit-input" ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={field.placeholder}
+              type={field.secret && !reveal ? 'password' : field.type} autoComplete={field.auto} maxLength={field.secret ? 128 : 300}
+              autoCapitalize="none" spellCheck={!field.secret && field.type === 'text' && flow.mode === 'chat'}
+            />
+            {field.secret && (
+              <button type="button" className="chit-eye" aria-label={reveal ? 'Hide password' : 'Show password'} aria-pressed={reveal} onClick={() => setReveal((r) => !r)}>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+                  <path d="M1.5 10S4.5 4 10 4s8.5 6 8.5 6-3 6-8.5 6S1.5 10 1.5 10Z" /><circle cx="10" cy="10" r="2.5" />
+                  {reveal && <path d="M3 17L17 3" strokeLinecap="round" />}
+                </svg>
+              </button>
+            )}
+            <button type="submit" className="chit-send" disabled={busy || !draft.trim()}>SEND</button>
+          </form>
+        )}
       </motion.section>
     </>
   )
@@ -193,7 +370,7 @@ export default function Chitrangda() {
   const open = useApp((s) => s.chat)
   const visible = useApp((s) => s.phase === 'hub' || s.phase === 'arrival')
   const fab = useRef<HTMLButtonElement>(null)
-  const set = (chat: boolean) => useApp.getState().set({ chat })
+  const set = (chat: boolean) => useApp.getState().set({ chat, chatMode: 'chat' })
   if (!visible) return null
   return (
     <>
