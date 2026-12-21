@@ -5,6 +5,7 @@ scripts
 dist
 CLAUDE.md
 .env*
-/stealth_starship.glb
-/WhatsApp Image*
 .mcp.json
+assets
+.github
+README.md

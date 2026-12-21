@@ -1,13 +1,13 @@
-// One-time: public/sprites/chitrangda-sheet.webp -> chitrangda-clean.png (white background to alpha).
+// One-time: assets/chitrangda/chitrangda-sheet.webp -> chitrangda-clean.png (white background to alpha).
 // Flood-fills near-white from the outer border only, so white clothing inside the figure stays opaque.
-// Usage: node scripts/clean-sprite.mjs [preview.png]   (needs ImageMagick `magick`)
+// Usage: node scripts/chitrangda-sprite.mjs [preview.png]   (needs ImageMagick `magick`)
 import { execFileSync } from 'node:child_process'
 import { readFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const W = 1728, H = 576, FRAMES = 3, FW = W / FRAMES
-const src = 'public/sprites/chitrangda-sheet.webp', out = 'public/sprites/chitrangda-clean.png'
+const src = 'assets/chitrangda/chitrangda-sheet.webp', out = 'assets/chitrangda/chitrangda-clean.png'
 const raw = join(tmpdir(), 'chit.rgba')
 execFileSync('magick', [src, '-depth', '8', `rgba:${raw}`])
 const px = readFileSync(raw)

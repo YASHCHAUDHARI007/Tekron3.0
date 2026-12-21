@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { GREETING, QUICK_PROMPTS } from '../data/chitrangdaKnowledge'
+import { GREETING, QUICK_PROMPTS } from './knowledge'
 import { reducedMotion } from '../lab/rig'
-import { askChitrangda, type ChatMessage } from '../services/chitrangdaService'
-import { useGame } from '../store/useGame'
+import { askChitrangda, type ChatMessage } from './service'
+import { useApp } from '../store/useApp'
 
-const AVATAR = '/sprites/chitrangda-avatar.png'
+const AVATAR = '/images/chitrangda-avatar.png'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function Ring() {
@@ -63,7 +63,6 @@ function Panel({ onClose }: { onClose: () => void }) {
         <img src={AVATAR} alt="" width={40} height={40} />
         <div className="flex-1">
           <p className="chat-name">Chitrangda</p>
-          {/* <p className="chat-status">Chitrangda</p> */}
         </div>
         <button type="button" className="icon-btn" aria-label="Close chat" onClick={onClose}>
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
@@ -89,10 +88,10 @@ function Panel({ onClose }: { onClose: () => void }) {
 }
 
 export default function Chitrangda() {
-  const open = useGame((s) => s.chat)
-  const visible = useGame((s) => s.phase === 'hub' || s.phase === 'door')
+  const open = useApp((s) => s.chat)
+  const visible = useApp((s) => s.phase === 'hub' || s.phase === 'arrival')
   const fab = useRef<HTMLButtonElement>(null)
-  const set = (chat: boolean) => useGame.getState().set({ chat })
+  const set = (chat: boolean) => useApp.getState().set({ chat })
   if (!visible) return null
   return (
     <div className="fixed bottom-4 right-4 z-[45] flex flex-col items-end gap-4 sm:bottom-7 sm:right-7">

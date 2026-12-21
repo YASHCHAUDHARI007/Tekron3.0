@@ -1,13 +1,13 @@
 import gsap from 'gsap'
 import { ERA_ORDER, type EraId } from '../lib/eras'
 import { sfx } from '../lib/sound'
-import { useGame } from '../store/useGame'
+import { useApp } from '../store/useApp'
 import { HOVER, reducedMotion, resetRig, rig } from './rig'
 
 // portal centre is y = 6 (PORTAL_POS in Portal.tsx; not imported, that would pull the 3D chunk into the main bundle)
 const HOVER_TO_PORTAL = 6 - HOVER - 0.9 // the hull's centre sits ~0.9 above its base
 
-// DOM overlays the timeline drives; Stage registers them.
+// DOM overlays the timeline drives; Arrival registers them.
 export const dom: Record<'white' | 'flash' | 'arrival' | 'content', HTMLElement | null> = {
   white: null, flash: null, arrival: null, content: null,
 }
@@ -31,7 +31,7 @@ export function reset() {
   sfx.stopAll()
   resetDom()
   resetRig()
-  useGame.getState().set({ phase: 'hub', era: null })
+  useApp.getState().set({ phase: 'hub', era: null })
 }
 
 export function skip() {
@@ -40,7 +40,7 @@ export function skip() {
 }
 
 function arrive(t: gsap.core.Timeline, at: number) {
-  t.call(() => useGame.getState().set({ phase: 'door' }), [], at)
+  t.call(() => useApp.getState().set({ phase: 'arrival' }), [], at)
   t.set(dom.arrival, { autoAlpha: 1 }, at)
   t.to(dom.white, { autoAlpha: 0, duration: 0.48, ease: 'power2.out' }, at)
   t.fromTo(dom.content, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power2.out', immediateRender: false }, at + 0.15)
@@ -50,7 +50,7 @@ export function play(era: EraId) {
   tl?.kill()
   resetDom()
   rig.era = ERA_ORDER.indexOf(era)
-  useGame.getState().set({ era, phase: 'warp', chat: false })
+  useApp.getState().set({ era, phase: 'warp', chat: false })
   sfx.humOn(0.5)
   const t = (tl = gsap.timeline())
   if (import.meta.env.DEV) Object.assign(window, { __tl: t })

@@ -1,4 +1,4 @@
-import { ENTRIES, FALLBACK, QUICK_ANSWERS } from '../data/chitrangdaKnowledge'
+import { ENTRIES, FALLBACK, QUICK_ANSWERS } from './knowledge'
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
 

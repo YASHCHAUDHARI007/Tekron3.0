@@ -2,7 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Component, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { useGame } from '../store/useGame'
+import { useApp } from '../store/useApp'
 import { HOVER, rig } from './rig'
 
 const URL = '/models/stealth_starship.glb'
@@ -24,7 +24,7 @@ export class ModelBoundary extends Component<{ name: string; children: ReactNode
   }
   componentDidCatch(err: unknown) {
     console.error(`${this.props.name} failed to load`, err)
-    useGame.getState().set({ loadError: true })
+    useApp.getState().set({ loadError: true })
   }
   render() {
     return this.state.failed ? null : this.props.children

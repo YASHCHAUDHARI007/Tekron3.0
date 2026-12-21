@@ -30,5 +30,7 @@ server/server
 /tekron
 .vercel
 .env*
-/stealth_starship.glb
-/WhatsApp Image*
+
+# local-only source files
+assets/models/
+__pycache__/

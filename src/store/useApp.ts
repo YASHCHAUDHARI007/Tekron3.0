@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { sfx } from '../lib/sound'
 import type { EraId } from '../lib/eras'
 
-// hub -> era (era select) -> warp (the five-beat cutscene) -> door (arrival)
-export type Phase = 'hub' | 'era' | 'warp' | 'door'
+// hub -> era (era select) -> warp (the five-beat cutscene) -> arrival
+export type Phase = 'hub' | 'era' | 'warp' | 'arrival'
 export type Drawer = 'COMPETITIONS' | 'GALLERY' | 'ABOUT' | 'SPONSORS' | 'CONTACT' | 'HOSPITALITY'
 
 type State = {
@@ -17,7 +17,7 @@ type State = {
   toggleSound: () => void
 }
 
-export const useGame = create<State>()((set, get) => ({
+export const useApp = create<State>()((set, get) => ({
   phase: 'hub',
   era: null,
   drawer: null,

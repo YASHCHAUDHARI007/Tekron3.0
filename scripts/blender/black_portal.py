@@ -6,8 +6,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
-import hs
-from hs import Acc, T, R, polar, make_material
+import hardsurface as hs
+from hardsurface import Acc, T, R, polar, make_material
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d

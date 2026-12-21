@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useGame, type Drawer } from '../store/useGame'
+import { useApp, type Drawer } from '../store/useApp'
 
 const COPY: Record<Drawer, string> = {
   COMPETITIONS: 'The competition list is not published yet. Check back here once the Tekron 3.0 schedule is confirmed.',
@@ -11,7 +11,7 @@ const COPY: Record<Drawer, string> = {
 }
 
 export default function DrawerHost() {
-  const drawer = useGame((s) => s.drawer)
+  const drawer = useApp((s) => s.drawer)
   const last = useRef<Drawer>('ABOUT')
   const ref = useRef<HTMLDialogElement>(null)
   if (drawer) last.current = drawer
@@ -26,7 +26,7 @@ export default function DrawerHost() {
       ref={ref}
       className="drawer"
       aria-labelledby="drawer-title"
-      onClose={() => useGame.getState().set({ drawer: null })}
+      onClose={() => useApp.getState().set({ drawer: null })}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
     >
       <div className="flex h-full flex-col gap-6 p-7 sm:p-9">

@@ -2,10 +2,10 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect } from 'react'
 import { ERAS, ERA_ORDER, yearLabel, type EraId } from '../lib/eras'
 import { play, zoom } from '../lab/cinematic'
-import { useGame } from '../store/useGame'
+import { useApp } from '../store/useApp'
 
 function choose(id: EraId) {
-  if (useGame.getState().phase === 'era') play(id)
+  if (useApp.getState().phase === 'era') play(id)
 }
 
 function Picker() {
@@ -45,13 +45,13 @@ function Picker() {
 }
 
 function back() {
-  if (useGame.getState().phase !== 'era') return
+  if (useApp.getState().phase !== 'era') return
   zoom(0)
-  useGame.getState().set({ phase: 'hub' })
+  useApp.getState().set({ phase: 'hub' })
 }
 
 export default function EraSelect() {
-  const open = useGame((s) => s.phase === 'era')
+  const open = useApp((s) => s.phase === 'era')
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-6 sm:px-6 sm:pb-8">
       <AnimatePresence>{open && <Picker key="eras" />}</AnimatePresence>
