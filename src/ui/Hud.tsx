@@ -1,5 +1,6 @@
 import { skip } from '../lab/cinematic'
 import { useApp } from '../store/useApp'
+import LiverySelect from './LiverySelect'
 import Lockup from './Lockup'
 
 export default function Hud() {
@@ -8,11 +9,12 @@ export default function Hud() {
   const loadError = useApp((s) => s.loadError)
   return (
     <>
-      {/* soft scrim so the lockup stays sharp against the ceiling strips; no visible box */}
-      <div className="header-scrim pointer-events-none fixed left-0 top-0 z-[59] transition-opacity duration-500" style={{ opacity: phase === 'warp' ? 0 : 1 }} aria-hidden />
-      <header className="fixed left-4 top-4 z-[60] transition-opacity duration-500 sm:left-7 sm:top-6" style={{ opacity: phase === 'warp' ? 0 : 1 }}>
+      {/* edge-to-edge top fade so the centred lockup stays sharp against the ceiling strips */}
+      <div className="header-scrim pointer-events-none fixed z-[59] transition-opacity duration-500" style={{ opacity: phase === 'warp' ? 0 : 1 }} aria-hidden />
+      <header className="fixed left-1/2 top-[18px] z-[60] -translate-x-1/2 transition-opacity duration-500" style={{ opacity: phase === 'warp' ? 0 : 1 }}>
         <Lockup />
       </header>
+      <LiverySelect />
       <div className="fixed right-3 top-3 z-[60] flex gap-2 sm:right-6 sm:top-6">
         {phase === 'warp' && <button type="button" className="btn" onClick={skip}>Skip</button>}
         <button type="button" className="icon-btn" aria-pressed={sound} aria-label={sound ? 'Sound on' : 'Sound off'} onClick={() => useApp.getState().toggleSound()}>

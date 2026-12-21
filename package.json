@@ -12,6 +12,8 @@
   "dependencies": {
     "@fontsource-variable/big-shoulders-display": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/michroma": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",

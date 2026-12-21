@@ -39,7 +39,7 @@ Visitors land in a dark, photoreal time lab. A stealth starship hovers on its la
 
 Also on screen:
 
-- **Live-clock logo.** The hands in the emblem and in the "o" of the wordmark show the visitor's local time. Hovering the logo spins the dial.
+- **Live-clock logo**, centred at the top. The hands in the emblem and in the "O" of TEKRON show the visitor's local time. Hovering the logo spins the dial.
 - **Animated favicon.** The browser tab icon is a small ticking clock that also shows the current time.
 - **Chitrangda**, the lab's assistant, sits bottom-right and answers questions about the fest.
 - **Sound** is synthesised live in the browser and is off by default. Toggle it at the top right.
@@ -110,7 +110,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 ├── index.html                 # entry, static favicon fallbacks, page title
 ├── public/                    # served as-is
 │   ├── models/                # stealth_starship.glb, lab_chamber.glb, black_portal.glb
-│   ├── images/                # logo emblem, wordmark, Chitrangda avatar
+│   ├── images/                # logo emblem, Chitrangda avatar and full-body frames
 │   └── favicon*, apple-touch-icon.png
 ├── src/
 │   ├── main.tsx               # React root, starts the animated favicon
@@ -122,6 +122,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Hangar.tsx         # time lab: PBR materials by mesh name, dust motes
 │   │   ├── Portal.tsx         # black portal: counter-rotating rings, event-horizon shader
 │   │   ├── Ship.tsx           # starship, plasma thrusters, needle sparks, lights
+│   │   ├── livery.ts          # hull paint shader (all liveries) and TEKRON markings
 │   │   ├── Tunnel.tsx         # warp corridor, streaks, star dome, white exit portal
 │   │   ├── rig.ts             # mutable animation state read every frame
 │   │   └── cinematic.ts       # GSAP master timeline for the warp
@@ -134,7 +135,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Arrival.tsx        # flash, white-out, arrival screen
 │   │   └── Drawer.tsx         # section panel (coming soon)
 │   ├── chitrangda/            # the assistant
-│   │   ├── Chitrangda.tsx     # chat widget
+│   │   ├── Chitrangda.tsx     # launcher, full-body stage and console
 │   │   ├── service.ts         # answers (swap in a live model here)
 │   │   └── knowledge.ts       # knowledge base
 │   └── lib/
@@ -229,7 +230,7 @@ Mesh-name prefixes (`wall_`, `rib_`, `trim_`, `deck_`, `pad_`, `light_`, `portal
 
 **Starship model notes.**
 - It flies along its local −X. `NOSE_YAW` in `Ship.tsx` turns it onto −Z.
-- The engine positions (`NOZZLES`) and inner radii (`BELL`) were measured on this exact model. Re-measure them if you swap the model.
+- The engine positions (`NOZZLES`) and inner radii (`BELL`) were measured on this exact model. Re-measure them if you swap the model. The same goes for the leading-edge curve `LE` and the marking positions in `livery.ts`.
 
 **Chitrangda sprite.** `node scripts/chitrangda-sprite.mjs` rebuilds `assets/chitrangda/chitrangda-clean.png` from the sprite sheet (needs ImageMagick). The avatar is a crop of its first frame.
 
@@ -238,6 +239,8 @@ Mesh-name prefixes (`wall_`, `rib_`, `trim_`, `deck_`, `pad_`, `light_`, `portal
 ## Chitrangda assistant
 
 The chat widget is in `src/chitrangda/Chitrangda.tsx`. Answers come from `askChitrangda(query, history)` in `src/chitrangda/service.ts`, matched against `src/chitrangda/knowledge.ts`.
+
+Closed, she is a portrait button at the bottom-right. Opened, she steps up full-body at the right edge, with the conversation console beside her. She breathes, follows the pointer slightly and nods while she talks. Her mouth moves in step with the typed reply, using two open-mouth overlays cut from the sprite sheet and laid over the idle pose. Press Esc or ×, or launch EVENTS, to close her.
 
 To plug in a live model or a RAG endpoint, change only the service. The widget doesn't need to know.
 
@@ -250,6 +253,7 @@ The UI is the time lab's chronometer HUD, taken from the Tekron 3.0 logo: obsidi
 | | |
 |---|---|
 | Colour tokens | `ink`, `ink-2`, `steel`, `silver`, `paper`, `mute`, `signal` (Tailwind `@theme` in `src/index.css`); hairlines `--line` and `--line-on` |
+| Wordmark | Michroma (`TEKRON 3.0`) and Space Grotesk (subtitle) |
 | Display type | Big Shoulders Display, for labels and signage |
 | Body type | Instrument Sans |
 | Copy | Plain verbs. Destination labels may be uppercase; everything else is sentence case. Error messages say what went wrong and how to fix it. |
@@ -350,7 +354,7 @@ The earlier 2D RPG prototype is archived on the `archive/rpg-prototype` branch.
 ## Credits
 
 - **"Stealth Starship"** by **normo**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/stealth-starship-fb7156783f3e4b6bb9f5272a981f47ee. The model was compressed for the web (meshopt geometry, WebP textures). The licence requires the credit link shown in the site footer, so it must stay.
-- Fonts: [Big Shoulders Display](https://fonts.google.com/specimen/Big+Shoulders+Display) and [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans), via Fontsource.
+- Fonts: [Michroma](https://fonts.google.com/specimen/Michroma), [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk), [Big Shoulders Display](https://fonts.google.com/specimen/Big+Shoulders+Display) and [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans), via Fontsource.
 - Tekron 3.0 logo and the Chitrangda character belong to the Tekron 3.0 team.
 
 Made by humans of **NST-SDC**.

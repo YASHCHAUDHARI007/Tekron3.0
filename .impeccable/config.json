@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/index.css"
+        ],
+        "createdAt": "2026-12-21T20:31:33.119Z",
+        "reason": "User spec: TEKRON 3.0 wordmark uses a machined silver vertical gradient fill (linear-gradient 180deg #FFF -> #F1F5F9 -> #9AA4B4), requested explicitly"
+      }
+    ]
+  }
+}

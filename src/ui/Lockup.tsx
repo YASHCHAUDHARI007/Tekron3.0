@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'react'
 
-// Animated Tekron 3.0 lockup. The halftone triangle is the logo raster with its clock painted out; the dial
-// rings, cardinal nodes and every clock hand are vector so they can move.
+// Animated Tekron 3.0 lockup, centred at the top. The halftone triangle is the logo raster with its clock painted out;
+// the dial rings, cardinal nodes and every clock hand are vector so they can move. The wordmark is live text with a
+// clock set into the counter of its O.
 const TICKS = Array.from({ length: 60 }, (_, i) => i)
 const ARCS = [[-62, -28], [28, 62], [118, 152], [208, 242]] // bright arc segments at 10, 2, 4 and 8 o'clock
 const P = { x: 100, y: 105.4 } // emblem clock pivot (measured on the logo)
-const W = { x: 260, y: 50.5 } // clock pivot inside the "o" of the wordmark (image px)
 
 const arc = (r: number, a0: number, a1: number) => {
   const p = (a: number) => `${100 + r * Math.sin((a * Math.PI) / 180)} ${100 - r * Math.cos((a * Math.PI) / 180)}`
@@ -54,6 +54,7 @@ export default function Lockup() {
 
   return (
     <div className="lockup" onPointerEnter={() => spin(7)} onPointerLeave={() => spin(1)}>
+      <span className="lk-trace lk-trace-l" aria-hidden />
       <svg className="emblem" viewBox="0 0 200 200" aria-hidden focusable="false">
         <defs>
           <clipPath id="emb-disc"><circle cx="100" cy="100" r="68" /></clipPath>
@@ -91,20 +92,21 @@ export default function Lockup() {
           <circle cx={P.x} cy={P.y} r="5" className="cap" strokeWidth="2.2" />
         </g>
       </svg>
-      <div className="relative">
-        <h1 className="lockup-title">
-          <img src="/images/tekron-wordmark.png" alt="Tekron 3.0" width={520} height={78} />
-          <svg viewBox="0 0 520 78" aria-hidden focusable="false">
-            <g ref={add} data-hand="m" className="hand" style={{ transformOrigin: `${W.x}px ${W.y}px` }}><line x1={W.x} y1={W.y} x2={W.x} y2={W.y - 12.5} strokeWidth="2.6" strokeLinecap="round" /></g>
-            <g ref={add} data-hand="h" className="hand" style={{ transformOrigin: `${W.x}px ${W.y}px` }}><line x1={W.x} y1={W.y} x2={W.x} y2={W.y - 8.5} strokeWidth="4" strokeLinecap="round" /></g>
-          </svg>
+      <span className="lk-divider" aria-hidden />
+      <div>
+        <h1 className="lk-title" aria-label="Tekron 3.0">
+          <span aria-hidden>TEKR<span className="lk-o">O
+            {/* hands pivot on the counter's centre; viewBox is the counter, in em/100 */}
+            <svg viewBox="-50 -50 100 100" focusable="false">
+              <g ref={add} data-hand="m" className="hand"><line className="halo" x1="0" y1="0" x2="0" y2="-19" /><line x1="0" y1="0" x2="0" y2="-19" /></g>
+              <g ref={add} data-hand="h" className="hand lk-hour"><line className="halo" x1="0" y1="0" x2="0" y2="-12" /><line x1="0" y1="0" x2="0" y2="-12" /></g>
+              <circle r="4" />
+            </svg>
+          </span>N 3.0</span>
         </h1>
-        <p className="lockup-sub">A JOURNEY THROUGH TIME</p>
-        <svg className="lockup-trace" width="220" height="30" viewBox="0 0 220 30" aria-hidden focusable="false">
-          <path d="M0 8 H80 L96 24 H214" />
-          <circle cx="216" cy="24" r="2" />
-        </svg>
+        <p className="lk-sub">A JOURNEY THROUGH TIME</p>
       </div>
+      <span className="lk-trace lk-trace-r" aria-hidden />
     </div>
   )
 }
