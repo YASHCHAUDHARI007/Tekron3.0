@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FEST, PEOPLE, type Person } from '../data/festData'
+import { LoadImg } from '../ui/Loading'
 import SubPageLayout from './SubPageLayout'
 import '../styles/page-about.css'
 
@@ -55,7 +56,7 @@ export default function About() {
         <div id="lineup-panel" role="tabpanel" aria-labelledby={`tab-${kind}`} className="about-lineup">
           {PEOPLE.filter((p) => p.kind === kind).map((p) => (
             <article key={p.name} className="pg-card about-person">
-              <img className="pg-portrait" src={p.image} alt={p.name} loading="lazy" />
+              <LoadImg className="pg-portrait" src={p.image} alt={p.name} loading="lazy" />
               <h3>
                 {p.link
                   ? <a href={p.link} target="_blank" rel="noreferrer" aria-label={`${p.name}, profile (opens in a new tab)`}>{p.name}</a>

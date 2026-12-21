@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FEST, FOOD_STALLS, PARTNERS, SPONSOR_TIERS } from '../data/festData'
+import { LoadImg } from '../ui/Loading'
 import SubPageLayout from './SubPageLayout'
 import '../styles/page-sponsors.css'
 
@@ -18,7 +19,7 @@ function Logo({ name, logo, size }: { name: string; logo: string; size: 'lg' | '
   return (
     <figure className={`pg-card spon-tile spon-${size}`}>
       <span className={ON_DARK.has(name) ? 'spon-plate spon-plate-dark' : 'spon-plate'}>
-        <img src={logo} alt="" loading="lazy" />
+        <LoadImg src={logo} alt="" loading="lazy" />
       </span>
       <figcaption>{name}</figcaption>
     </figure>

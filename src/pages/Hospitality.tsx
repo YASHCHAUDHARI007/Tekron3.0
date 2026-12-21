@@ -1,4 +1,5 @@
 import { FEST, FOOD_STALLS, HOSPITALITY } from '../data/festData'
+import { LoadImg } from '../ui/Loading'
 import SubPageLayout from './SubPageLayout'
 import '../styles/page-hospitality.css'
 
@@ -62,7 +63,7 @@ export default function Hospitality() {
         </div>
         <p className="pg-label mt-7">Food stalls at Tekron 2.0</p>
         <ul className="hosp-stalls">
-          {FOOD_STALLS.map((s) => <li key={s.name}><img src={s.logo} alt={s.name} loading="lazy" /></li>)}
+          {FOOD_STALLS.map((s) => <li key={s.name}><LoadImg src={s.logo} alt={s.name} loading="lazy" /></li>)}
         </ul>
       </section>
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CONTACTS, FEST } from '../data/festData'
+import { LoadFrame } from '../ui/Loading'
 import SubPageLayout from './SubPageLayout'
 import '../styles/page-contact.css'
 
@@ -148,7 +149,7 @@ export default function Contact() {
             </div>
           </div>
           <div className="contact-map">
-            <iframe src={FEST.venue.mapEmbed} title={`Map showing ${FEST.venue.name}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+            <LoadFrame src={FEST.venue.mapEmbed} title={`Map showing ${FEST.venue.name}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
           </div>
         </div>
       </section>

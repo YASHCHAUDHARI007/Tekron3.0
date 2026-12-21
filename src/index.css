@@ -415,3 +415,14 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   .profile-body { padding: 24px 18px 20px; gap: 22px; } .profile-head { gap: 14px; } .profile-portrait { width: 84px; height: 84px; }
   .profile-name { font-size: 26px; } .profile-facts { grid-template-columns: 1fr; }
 }
+
+/* Loading states: the preloader's emblem, reused wherever something takes a moment */
+.page-loader { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; background: #030407; animation: ld-in 200ms ease 80ms both; }
+.page-loader .pl-logo { width: clamp(96px, 14vmin, 120px); }
+@keyframes ld-in { from { opacity: 0; } }
+.ld { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.ld > img, .ld > iframe { transition: opacity 320ms ease; }
+.ld:not([data-done]) > img, .ld:not([data-done]) > iframe { opacity: 0; }
+.ld-mark.pl-logo { position: absolute; inset: 0; z-index: 1; margin: auto; width: clamp(28px, 22%, 64px); pointer-events: none; animation-delay: 0s; }
+/* logo plates are light: draw the emblem dark there */
+:is(.spon-plate:not(.spon-plate-dark), .hosp-stalls li) .ld-mark { filter: brightness(0) !important; opacity: 0.55; } /* beats the pl-cycle glow keyframes */

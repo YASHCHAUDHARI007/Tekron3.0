@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { GALLERY } from '../data/festData'
+import { LoadImg } from '../ui/Loading'
 import SubPageLayout from './SubPageLayout'
 import '../styles/page-gallery.css'
 
@@ -45,7 +46,7 @@ export default function Gallery() {
               <button key={p.src} type="button" className="pg-card gal-shot" aria-label={`View photo: ${p.caption}`}
                 style={{ '--c': c, '--r': r, '--ar': `${p.w} / ${p.h}` } as CSSProperties} onClick={() => setAt(i)}>
                 <span className="gal-frame">
-                  <img src={p.src} alt={p.caption} width={p.w} height={p.h} loading="lazy" />
+                  <LoadImg src={p.src} alt={p.caption} width={p.w} height={p.h} loading="lazy" />
                   <span className="gal-strip"><span className="gal-tag">{tag(p)}</span>{p.caption}</span>
                 </span>
               </button>
@@ -69,7 +70,7 @@ export default function Gallery() {
             <button type="button" className="icon-btn gal-close" aria-label="Close" onClick={() => ref.current?.close()}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
-            <img src={open.src} alt={open.caption} width={open.w} height={open.h} />
+            <LoadImg key={open.src} src={open.src} alt={open.caption} width={open.w} height={open.h} />
             <div className="gal-bar">
               <figcaption aria-live="polite"><span className="gal-tag">{tag(open)}</span>{open.caption}</figcaption>
               {list.length > 1 && (
