@@ -1,5 +1,7 @@
 @import '@fontsource-variable/big-shoulders-display';
 @import '@fontsource-variable/instrument-sans';
+@import '@fontsource/michroma/latin-400.css';
+@import '@fontsource-variable/space-grotesk';
 @import 'tailwindcss';
 
 /* Tekron 3.0 tokens: obsidian, gunmetal, machined silver, white. Taken from the logo. */
@@ -52,10 +54,10 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .icon-btn:hover { border-color: var(--line-on); }
 
 /* Header lockup */
-.header-scrim { width: min(980px, 92vw); height: 300px; background: radial-gradient(100% 100% at 0% 0%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.78) 40%, rgba(0, 0, 0, 0.4) 64%, transparent 84%); }
+.header-scrim { inset: 0 0 auto 0; height: 170px; background: linear-gradient(180deg, rgba(3, 4, 6, 0.9) 0%, rgba(3, 4, 6, 0.5) 52%, transparent 100%); }
 .emblem image { filter: contrast(1.18) brightness(1.12); }
 .lockup { display: flex; align-items: center; gap: 22px; }
-.emblem { width: 104px; height: 104px; flex: none; border-radius: 999px; overflow: visible; filter: drop-shadow(0 2px 14px rgba(0, 0, 0, 0.9)); }
+.emblem { width: clamp(78px, 6.6vw, 100px); height: clamp(78px, 6.6vw, 100px); flex: none; border-radius: 999px; overflow: visible; filter: drop-shadow(0 2px 14px rgba(0, 0, 0, 0.9)); }
 .emblem line, .emblem path, .emblem circle { stroke: #fff; fill: none; }
 .emblem > circle:first-of-type { stroke: rgba(255, 255, 255, 0.18); stroke-width: 1; fill: #000; }
 .emb-ticks { transform-origin: 100px 100px; animation: dial 42s linear infinite; }
@@ -72,20 +74,26 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .hand { transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); } /* mechanical tick with a small overshoot */
 .lockup:hover .emb-arcs { opacity: 1; }
 .lockup:hover .emb-ticks line { opacity: 1; }
-.lockup-title { position: relative; margin: 0; line-height: 0; filter: drop-shadow(0 2px 18px rgba(0, 0, 0, 0.85)); }
-.lockup-title img { height: 50px; width: auto; display: block; }
-.lockup-title svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lockup-title svg line { stroke: #f4f6f9; }
-.lockup-sub { margin: 11px 0 0 3px; font-size: 13px; font-weight: 500; letter-spacing: 0.4em; color: #e2e8f0; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
-.lockup-trace { position: absolute; left: calc(100% + 18px); top: 50%; translate: 0 -10px; overflow: visible; }
-.lockup-trace path { fill: none; stroke: rgba(255, 255, 255, 0.28); stroke-width: 1; }
-.lockup-trace circle { fill: #fff; opacity: 0.8; }
-@media (max-width: 1100px) { .lockup-trace { display: none; } }
-@media (max-width: 1366px) { .emblem { width: 82px; height: 82px; } .lockup-title img { height: 42px; } .lockup-sub { font-size: 12px; } }
-@media (max-width: 639px) {
-  .lockup { gap: 12px; } .emblem { width: 58px; height: 58px; }
-  .lockup-title img { height: 28px; } .lockup-sub { font-size: 9.5px; letter-spacing: 0.3em; margin-top: 6px; }
-}
+/* Wordmark: Michroma in a machined silver gradient; the O carries a live clock in its counter. */
+.lk-title { margin: 0; font: 400 clamp(34px, 2.95vw, 46px)/1 'Michroma', var(--font-display); letter-spacing: 0.14em; white-space: nowrap; padding-right: 0.02em;
+  background: linear-gradient(180deg, #fff 0%, #f1f5f9 58%, #9aa4b4 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.9)); }
+.lk-o { position: relative; display: inline-block; }
+.lk-o svg { position: absolute; left: 0.524em; top: 0.573em; /* ink centre of the Michroma O (measured) */ width: 1em; height: 1em; translate: -50% -50%; overflow: visible; }
+.lk-o line { stroke: #f4f6f9; stroke-width: 7; stroke-linecap: round; }
+.lk-o .lk-hour line { stroke-width: 9; }
+.lk-o .halo { stroke: rgba(0, 0, 0, 0.6); stroke-width: 12; }
+.lk-o .lk-hour .halo { stroke-width: 14; }
+.lk-o circle { fill: #f4f6f9; }
+.lk-sub { margin: 12px 0 0 2px; font: 500 12.5px/1 'Space Grotesk Variable', var(--font-sans); letter-spacing: 0.44em; color: #e2e8f0; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.lk-divider { width: 1px; height: 52px; flex: none; background: rgba(255, 255, 255, 0.22); }
+.lk-trace { position: relative; flex: none; width: clamp(60px, 10vw, 140px); height: 1px; }
+.lk-trace-l { background: linear-gradient(270deg, rgba(255, 255, 255, 0.45), transparent); margin-right: 4px; }
+.lk-trace-r { background: linear-gradient(90deg, rgba(255, 255, 255, 0.45), transparent); margin-left: 4px; }
+.lk-trace::after { content: ''; position: absolute; top: -2px; width: 5px; height: 5px; border-radius: 999px; background: #fff; opacity: 0.75; }
+.lk-trace-l::after { left: 0; } .lk-trace-r::after { right: 0; }
+@media (max-width: 1024px) { .lk-trace { display: none; } .lockup { gap: 14px; } .emblem { width: 66px; height: 66px; } .lk-title { font-size: 27px; } .lk-sub { font-size: 9.5px; margin-top: 8px; } .lk-divider { height: 32px; } }
+@media (max-width: 639px) { .lockup { gap: 10px; } .emblem { width: 44px; height: 44px; } .lk-title { font-size: 16px; } .lk-sub { font-size: 6.5px; letter-spacing: 0.36em; margin-top: 6px; } .lk-divider { height: 24px; } }
 @media (prefers-reduced-motion: reduce) { .emb-ticks, .emb-arcs, .emb-node, .emb-sheen, .dial-idle, .launch::after { animation: none !important; } .hand { transition: none; } }
 
 /* Chronometer reticle (shared by plates and the launch control) */
@@ -106,10 +114,22 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (max-width: 639px) { .made-by { font-size: 14px; gap: 8px; } .made-by strong { font-size: 18px; } .made-by::before { width: 18px; } }
 @media (prefers-reduced-motion: reduce) { .made-by strong { animation: none; text-shadow: 0 0 10px rgba(255, 255, 255, 0.7); } }
 
-/* Side navigation: instrument plates */
+/* Side navigation: a telemetry spine down each flank, stems into the plates */
+.rail { top: 52%; translate: 0 -50%; height: max(48vh, 260px); justify-content: space-between; gap: clamp(32px, 5.5vh, 58px); }
+.rail-l { left: 24px; padding-left: 22px; } .rail-r { right: 24px; padding-right: 22px; }
+.rail::before { content: ''; position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.14); }
+.rail::after { content: ''; position: absolute; top: 0; bottom: 0; width: 9px; border-block: 1px solid rgba(255, 255, 255, 0.4); } /* end ticks */
+.rail-l::before { left: 0; } .rail-l::after { left: -4px; }
+.rail-r::before { right: 0; } .rail-r::after { right: -4px; }
+.rail li { position: relative; }
+.rail li::before { content: ''; position: absolute; top: 50%; width: 22px; height: 1px; background: rgba(255, 255, 255, 0.22); }
+.rail-l li::before { left: -22px; } .rail-r li::before { right: -22px; }
+.rail li::after { content: ''; position: absolute; top: calc(50% - 2px); width: 5px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.55); }
+.rail-l li::after { left: -24px; } .rail-r li::after { right: -24px; }
+.rail li:has(.plate:hover, .plate:focus-visible)::before { background: rgba(255, 255, 255, 0.7); }
 .plate {
   --ease-hw: cubic-bezier(0.22, 1, 0.36, 1);
-  position: relative; display: flex; align-items: center; gap: 12px; width: 216px; height: 48px; padding: 0 14px;
+  position: relative; display: flex; align-items: center; gap: 14px; width: clamp(220px, 16.5vw, 255px); height: 60px; padding: 0 16px;
   cursor: pointer; color: #f8fafc; text-align: left; overflow: hidden;
   background: rgba(6, 7, 10, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 2px;
@@ -122,18 +142,22 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .plate::after { content: ''; position: absolute; top: 0; left: 0; width: 60%; height: 1px; background: linear-gradient(90deg, transparent, #fff, transparent); transform: translateX(-110%); opacity: 0; }
 .plate .reticle { width: 26px; height: 26px; color: rgba(255, 255, 255, 0.85); }
 .plate .dial { transition: rotate 220ms var(--ease-hw); }
-.plate-label { flex: 1; font: 600 12.5px/1 var(--font-sans); letter-spacing: 0.18em; transition: translate 220ms var(--ease-hw); }
+.plate-text { flex: 1; display: flex; flex-direction: column; gap: 7px; transition: translate 220ms var(--ease-hw); }
+.plate-label { font: 600 13px/1 var(--font-sans); letter-spacing: 0.18em; }
+.plate-sub { font: 400 9.5px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); white-space: nowrap; }
 .plate-index { font: 400 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: rgba(255, 255, 255, 0.42); font-variant-numeric: tabular-nums; }
 .plate:hover, .plate:focus-visible { background: rgba(14, 16, 22, 0.94); border-color: rgba(255, 255, 255, 0.72); }
 .plate:hover::before, .plate:focus-visible::before { background: #fff; }
 .plate:hover::after, .plate:focus-visible::after { animation: sweep 600ms var(--ease-hw) forwards; }
 @keyframes sweep { 0% { transform: translateX(-110%); opacity: 1; } 100% { transform: translateX(180%); opacity: 1; } }
 .plate:hover .dial, .plate:focus-visible .dial { rotate: 45deg; }
-.plate-l:hover .plate-label, .plate-l:focus-visible .plate-label { translate: 3px 0; }
-.plate-r:hover .plate-label, .plate-r:focus-visible .plate-label { translate: -3px 0; }
+.plate-l:hover .plate-text, .plate-l:focus-visible .plate-text { translate: 3px 0; }
+.plate-r:hover .plate-text, .plate-r:focus-visible .plate-text { translate: -3px 0; }
 .plate:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
-@media (max-width: 1280px) { .plate { width: 196px; } }
-@media (max-width: 639px) { .plate { width: calc(50vw - 18px); height: 44px; gap: 8px; padding: 0 10px; } .plate-label { font-size: 10.5px; letter-spacing: 0.1em; } .plate .reticle { width: 20px; height: 20px; } }
+@media (max-width: 639px) {
+  .rail { top: 112px; translate: none; height: auto; gap: 8px; padding: 0; } .rail-l { left: 12px; } .rail-r { right: 12px; }
+  .rail::before, .rail::after, .rail li::before, .rail li::after, .plate-sub { display: none; }
+  .plate { width: calc(50vw - 18px); height: 44px; gap: 8px; padding: 0 10px; } .plate-label { font-size: 10.5px; letter-spacing: 0.1em; } .plate .reticle { width: 20px; height: 20px; } }
 
 /* Primary launch control */
 .launch {
