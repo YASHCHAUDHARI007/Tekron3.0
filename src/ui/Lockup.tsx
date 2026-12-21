@@ -19,7 +19,7 @@ function useClock(hands: React.RefObject<SVGGElement[]>) {
       const d = new Date()
       const m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60
       for (const g of hands.current) {
-        const deg = g.dataset.hand === 'm' ? m * 6 : h * 30
+        const k = g.dataset.hand, deg = k === 's' ? d.getSeconds() * 6 : k === 'm' ? m * 6 : h * 30
         // keep turning forward through 60 -> 0 instead of spinning back
         const prev = Number(g.dataset.deg ?? deg)
         const next = prev + ((((deg - prev) % 360) + 360) % 360)
@@ -81,9 +81,19 @@ export default function Lockup() {
         <image href="/images/tekron-emblem-core.png" x="32" y="32" width="136" height="136" />
         <g clipPath="url(#emb-disc)"><rect className="emb-sheen" x="-40" y="-40" width="280" height="280" fill="url(#emb-sheen)" /></g>
         <g className="emb-clock">
-          <g ref={add} data-hand="m" className="hand" style={{ transformOrigin: `${P.x}px ${P.y}px` }}><line x1={P.x} y1={P.y - 4.6} x2={P.x} y2={P.y - 26} strokeWidth="1.9" /></g>
-          <g ref={add} data-hand="h" className="hand" style={{ transformOrigin: `${P.x}px ${P.y}px` }}><line x1={P.x} y1={P.y - 4.6} x2={P.x} y2={P.y - 16} strokeWidth="3.2" /></g>
-          <circle cx={P.x} cy={P.y} r="4.4" fill="#000" strokeWidth="2.2" />
+          {/* each hand: a black halo under a white blade, so it reads over the halftone triangle */}
+          {([['h', 34, 6.4], ['m', 54, 4.2]] as const).map(([k, len, w]) => (
+            <g key={k} ref={add} data-hand={k} className="hand" style={{ transformOrigin: `${P.x}px ${P.y}px` }}>
+              <line className="halo" x1={P.x} y1={P.y + 6} x2={P.x} y2={P.y - len} strokeWidth={w + 3.5} />
+              <line x1={P.x} y1={P.y + 6} x2={P.x} y2={P.y - len} strokeWidth={w} />
+            </g>
+          ))}
+          <g ref={add} data-hand="s" className="hand" style={{ transformOrigin: `${P.x}px ${P.y}px` }}>
+            <line className="halo" x1={P.x} y1={P.y + 14} x2={P.x} y2={P.y - 64} strokeWidth="3.6" />
+            <line x1={P.x} y1={P.y + 14} x2={P.x} y2={P.y - 64} strokeWidth="1.4" />
+            <circle cx={P.x} cy={P.y - 64} r="2.4" className="tip" />
+          </g>
+          <circle cx={P.x} cy={P.y} r="5" className="cap" strokeWidth="2.2" />
         </g>
       </svg>
       <div className="relative">
