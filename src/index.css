@@ -114,6 +114,27 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (max-width: 639px) { .made-by { font-size: 14px; gap: 8px; } .made-by strong { font-size: 18px; } .made-by::before { width: 18px; } }
 @media (prefers-reduced-motion: reduce) { .made-by strong { animation: none; text-shadow: 0 0 10px rgba(255, 255, 255, 0.7); } }
 
+/* Hull livery switch: an instrument capsule top left, balancing the sound control */
+.livery {
+  position: fixed; top: 24px; left: 24px; z-index: 60; display: flex; align-items: center; height: 44px; padding: 0 6px 0 13px;
+  background: rgba(6, 7, 10, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: opacity 400ms ease;
+}
+.livery[data-hidden] { opacity: 0; pointer-events: none; }
+.livery-label { margin-right: 4px; font: 500 9.5px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
+.livery-swatch { position: relative; display: grid; place-items: center; width: 27px; height: 44px; cursor: pointer; }
+.livery-swatch i { width: 18px; height: 18px; border-radius: 999px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -2px 3px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.16);
+  outline: 1.5px solid transparent; outline-offset: 2px; transition: outline-color 200ms ease, transform 200ms ease; }
+.livery-swatch:hover i { transform: scale(1.08); outline-color: rgba(255, 255, 255, 0.35); }
+.livery-swatch[aria-checked='true'] i { outline-color: #fff; }
+.livery-swatch:focus-visible { outline: none; } .livery-swatch:focus-visible i { outline-color: #fff; outline-offset: 3px; }
+.livery-swatch::after { content: attr(data-tip); position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% -4px; padding: 5px 8px; white-space: nowrap;
+  font: 500 10px/1 var(--font-sans); letter-spacing: 0.08em; color: #f1f5f9; background: rgba(6, 7, 10, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 2px;
+  opacity: 0; pointer-events: none; transition: opacity 160ms ease, translate 160ms ease; }
+.livery-swatch:hover::after, .livery-swatch:focus-visible::after { opacity: 1; translate: -50% 0; }
+@media (max-width: 639px) { .livery { top: 76px; left: 50%; translate: -50% 0; height: 36px; } .livery-swatch { height: 36px; width: 28px; } }
+
 /* Side navigation: a telemetry spine down each flank, stems into the plates */
 .rail { top: 52%; translate: 0 -50%; height: max(48vh, 260px); justify-content: space-between; gap: clamp(32px, 5.5vh, 58px); }
 .rail-l { left: 24px; padding-left: 22px; } .rail-r { right: 24px; padding-right: 22px; }

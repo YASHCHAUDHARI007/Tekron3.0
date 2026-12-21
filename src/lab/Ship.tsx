@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { Component, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useApp } from '../store/useApp'
-import { applyLivery, markings } from './livery'
+import { LIVERIES } from '../config/shipLiveries'
+import { applyLivery, liveryUniforms, markings } from './livery'
 import { HOVER, rig } from './rig'
 
 const URL = '/models/stealth_starship.glb'
@@ -47,19 +48,27 @@ function useShip() {
     model.scale.setScalar(scale)
     const owned: THREE.Material[] = []
     const marks: THREE.Mesh[] = []
+    const livery = liveryUniforms()
+    const hull: THREE.MeshPhysicalMaterial[] = []
     wrap.updateMatrixWorld(true) // wrap sits at the origin, so world here is body space
     model.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh) return
-      const mat = (mesh.material as THREE.MeshStandardMaterial).clone()
-      mat.envMapIntensity = 1.0 // strip reflections on the hull plates without turning it to chrome
-      applyLivery(mat, mesh.matrixWorld.clone())
+      const src = mesh.material as THREE.MeshStandardMaterial
+      // physical for the armour liveries' clearcoat; the shader scales clearcoat by uMode, so obsidian renders as before
+      const mat = new THREE.MeshPhysicalMaterial({
+        map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap,
+        roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.06, ior: 1.55,
+        envMapIntensity: 1.0, // strip reflections on the hull plates without turning it to chrome
+      })
+      applyLivery(mat, mesh.matrixWorld.clone(), livery)
+      hull.push(mat)
       mesh.material = mat
       owned.push(mat)
       marks.push(...markings(mesh))
     })
     for (const m of marks) owned.push(m.material as THREE.Material)
-    return { model, owned, marks, dims: size.multiplyScalar(scale) }
+    return { model, owned, marks, livery, hull, dims: size.multiplyScalar(scale) }
   }, [scene])
 }
 
@@ -236,6 +245,7 @@ const flameMat = (core: boolean, len: number) => new THREE.ShaderMaterial({
 // Position lights on the measured wingtips and the dorsal engine block.
 const NAV: [number, number, number][] = [[-3.56, 0.22, 1.72], [3.56, 0.22, 1.72], [0, 2.0, 2.75]]
 const NAV_DOT = new THREE.SphereGeometry(0.028, 10, 8)
+const V = new THREE.Vector3()
 const navMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false })
 const TUBE = new THREE.CylinderGeometry(1, 1, 1, 28, 48, true)
 const DISC = new THREE.CircleGeometry(1, 40)
@@ -247,6 +257,8 @@ function Starship() {
   const rear = useRef<THREE.PointLight>(null)
   const under = useRef<THREE.PointLight>(null)
   const pool = useRef<THREE.Mesh>(null)
+  const tint = useRef<THREE.PointLight>(null)
+  const tintTo = useMemo(() => new THREE.Color(), [])
   const key = useRef<THREE.SpotLight>(null)
   const rim = useRef<THREE.SpotLight>(null)
   const [keyAim, rimAim] = useMemo(() => [new THREE.Object3D(), new THREE.Object3D()], [])
@@ -256,7 +268,7 @@ function Starship() {
     blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uThr: { value: 0.12 } },
   }), [])
   useLayoutEffect(() => () => { ship.owned.forEach((m) => m.dispose()); flames.forEach((m) => m.dispose()); bell.dispose() }, [ship, flames, bell])
-  useFrame((s) => {
+  useFrame((s, dt) => {
     const t = s.clock.elapsedTime
     const o = g.current!
     const idle = 1 - Math.min(1, rig.lift) // micro-hover settles as the ship climbs
@@ -282,6 +294,26 @@ function Starship() {
     }
     bell.uniforms.uTime.value = t
     bell.uniforms.uThr.value = rig.throttle
+    // livery: lerp toward the picked preset (~300 ms); going to obsidian keeps the colours while the armour fades out
+    const lv = LIVERIES[useApp.getState().livery]
+    const u = ship.livery
+    const k = 1 - Math.exp(-12 * Math.min(dt, 0.1))
+    const armoured = lv !== LIVERIES.black
+    u.uMode.value += ((armoured ? 1 : 0) - u.uMode.value) * k
+    if (armoured) {
+      u.uArmour.value.lerp(V.set(...lv.armour), u.uMode.value < 0.02 ? 1 : k)
+      u.uGlow.value.lerp(V.set(...lv.glow), u.uMode.value < 0.02 ? 1 : k)
+      u.uHot.value.lerp(V.set(...lv.hot), u.uMode.value < 0.02 ? 1 : k)
+      u.uCanopy.value.lerp(V.set(...lv.canopy), u.uMode.value < 0.02 ? 1 : k)
+      tint.current!.color.lerp(tintTo.set(lv.light), u.uMode.value < 0.02 ? 1 : k)
+    }
+    u.uTime.value = t
+    u.uThr.value = rig.throttle
+    for (const m of ship.hull) {
+      m.envMapIntensity = 1 + 1.8 * u.uMode.value
+      m.normalScale.setScalar(1 + 0.2 * u.uMode.value)
+    }
+    tint.current!.intensity = 3.2 * u.uMode.value
     const show = 1 - rig.warp // showcase lights belong to the hangar; the tunnel has its own hull lights
     key.current!.intensity = 70 * show
     rim.current!.intensity = 45 * show
@@ -322,6 +354,8 @@ function Starship() {
       <primitive object={rimAim} position={[0.6, 1.4, 0.4]} />
       <pointLight ref={rear} position={[0, dims.y * 0.5, dims.z / 2 + 0.6]} color="#cfdcff" distance={12} decay={2} />
       <pointLight ref={under} position={[0, -0.2, 0]} color="#e4ebff" distance={6} decay={2} />
+      {/* livery under-glow: its colour follows the armour livery, 0 on obsidian */}
+      <pointLight ref={tint} position={[0, 0.35, 0]} intensity={0} distance={6.5} decay={2} />
       {/* hover-light pool on the deck under the chassis */}
       <mesh ref={pool} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[dims.x * 0.42, 48]} />
