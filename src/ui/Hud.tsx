@@ -8,9 +8,9 @@ export default function Hud() {
   const loadError = useApp((s) => s.loadError)
   return (
     <>
-      {/* soft scrim so the lockup stays sharp against the ceiling strips; no visible box */}
-      <div className="header-scrim pointer-events-none fixed left-0 top-0 z-[59] transition-opacity duration-500" style={{ opacity: phase === 'warp' ? 0 : 1 }} aria-hidden />
-      <header className="fixed left-4 top-4 z-[60] transition-opacity duration-500 sm:left-7 sm:top-6" style={{ opacity: phase === 'warp' ? 0 : 1 }}>
+      {/* edge-to-edge top fade so the centred lockup stays sharp against the ceiling strips */}
+      <div className="header-scrim pointer-events-none fixed z-[59] transition-opacity duration-500" style={{ opacity: phase === 'warp' ? 0 : 1 }} aria-hidden />
+      <header className="fixed left-1/2 top-[18px] z-[60] -translate-x-1/2 transition-opacity duration-500" style={{ opacity: phase === 'warp' ? 0 : 1 }}>
         <Lockup />
       </header>
       <div className="fixed right-3 top-3 z-[60] flex gap-2 sm:right-6 sm:top-6">
@@ -25,11 +25,6 @@ export default function Hud() {
       {(phase === 'hub' || phase === 'era') && (
         <footer className="fixed left-3 z-[5] flex flex-col gap-1.5 px-1 text-xs text-silver sm:left-6" style={{ bottom: 'max(0.4rem, env(safe-area-inset-bottom))' }}>
           <p className="made-by m-0">Made by humans of <strong>NST-SDC</strong></p>
-          {/* required by the model's CC BY 4.0 licence */}
-          <a href="https://sketchfab.com/3d-models/stealth-starship-fb7156783f3e4b6bb9f5272a981f47ee" target="_blank" rel="noreferrer"
-            className="underline-offset-2 hover:text-paper hover:underline">
-            Stealth Starship by normo, CC BY 4.0
-          </a>
         </footer>
       )}
       {loadError && (
