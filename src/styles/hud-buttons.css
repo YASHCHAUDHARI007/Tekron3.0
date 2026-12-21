@@ -5,7 +5,7 @@
 @property --edge { syntax: '<color>'; inherits: false; initial-value: rgba(255, 255, 255, 0.24); }
 @keyframes hw-glaze { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
-:where(.btn, .icon-btn, .auth-cap, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card, .msg-me, .ev-status), .livery::before {
+:where(.btn, .icon-btn, .auth-cap, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card, .msg-me, .ev-status, .pg-card, .pg-tab, .pg-badge), .livery::before {
   --cut: 8px; --bw: 1px; --ease-hw: cubic-bezier(0.22, 1, 0.36, 1);
   --face: linear-gradient(180deg, rgba(20, 22, 28, 0.9) 0%, rgba(7, 8, 12, 0.94) 100%);
   --d: calc(var(--cut) * 0.7071); /* corner to cut, measured along the diagonal */
@@ -22,7 +22,7 @@
   color: #f8fafc; transition: --edge 220ms var(--ease-hw), color 220ms var(--ease-hw), scale 110ms ease;
 }
 /* Zero-specificity states, so each control's own rules below can adjust them */
-:where(.btn, .icon-btn, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card):where(button:not(:disabled), a) {
+:where(.btn, .icon-btn, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card, .pg-card, .pg-tab):where(button:not(:disabled), a) {
     cursor: pointer;
     /* leading-edge accent bar, lit on hover */
     &::before { content: ''; position: absolute; z-index: -1; left: 0; top: var(--cut); bottom: 0; width: 2px; background: #fff; scale: 1 0; transition: scale 260ms var(--ease-hw); pointer-events: none; }

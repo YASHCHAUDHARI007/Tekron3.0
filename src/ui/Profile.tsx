@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { zoom } from '../lab/cinematic'
 import { useAuth } from '../services/AuthContext'
 import { AVATARS, type TekronUser } from '../services/authService'
@@ -6,7 +7,7 @@ import { useApp } from '../store/useApp'
 
 const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-// Crew profile: identity, avatar switch and the events dossier. Native dialog, like the module drawers.
+// Crew profile: identity, avatar switch and the events dossier. Native dialog.
 export default function Profile() {
   const open = useApp((s) => s.profile)
   const { user, setAvatar, logout } = useAuth()
@@ -17,8 +18,9 @@ export default function Profile() {
     if (show && !d.open) d.showModal()
     else if (!show && d.open) d.close()
   }, [show])
+  const navigate = useNavigate()
   const close = () => ref.current?.close()
-  const explore = () => { close(); zoom(1); useApp.getState().set({ phase: 'era' }) }
+  const explore = () => { close(); navigate('/'); zoom(1); useApp.getState().set({ phase: 'era' }) }
 
   return (
     <dialog ref={ref} className="profile" aria-labelledby="profile-name" onClose={() => useApp.getState().set({ profile: false })}
@@ -61,7 +63,7 @@ export default function Profile() {
             <h3 id="profile-events-h" className="profile-h">Events dossier</h3>
             {user.events.length === 0 ? (
               <div className="profile-empty">
-                <p>No events on your dossier yet. Event registration opens era by era; anything you join will show here with its result.</p>
+                <p>No events on your dossier yet. Register for a competition or an era event and it shows here with its result.</p>
                 <button type="button" className="btn" onClick={explore}>Explore events</button>
               </div>
             ) : (
@@ -70,7 +72,7 @@ export default function Profile() {
                   <li key={e.id}>
                     <div className="min-w-0">
                       <p className="ev-name">{e.eventName}</p>
-                      <p className="ev-meta">{e.era} · {e.eraLabel} · {e.category}{e.teamName ? ` · Team ${e.teamName}` : ''}</p>
+                      <p className="ev-meta">{[e.era && `${e.era} · ${e.eraLabel}`, e.category, e.teamName && `Team ${e.teamName}`].filter(Boolean).join(' · ')}</p>
                     </div>
                     <div className="ev-right">
                       <span className={`ev-status ev-${e.status.toLowerCase()}`}>{e.status}</span>

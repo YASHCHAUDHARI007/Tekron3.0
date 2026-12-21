@@ -6,7 +6,7 @@ import { useApp } from '../store/useApp'
 export default function AuthButton() {
   const { user } = useAuth()
   const hub = useApp((s) => s.phase === 'hub')
-  const open = (chatMode: 'login' | 'register') => useApp.getState().set({ chat: true, chatMode, drawer: null })
+  const open = (chatMode: 'login' | 'register') => useApp.getState().set({ chat: true, chatMode })
   return (
     <div className="auth-slot" inert={!hub} data-hidden={!hub || undefined}>
       {user ? (
