@@ -116,7 +116,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   ├── main.tsx               # React root, starts the animated favicon
 │   ├── App.tsx                # lazy 3D canvas + DOM overlays
 │   ├── index.css              # Tailwind theme tokens and component styles
-│   ├── store/useApp.ts        # app state machine (phase, era, drawer, chat, sound)
+│   ├── store/useApp.ts        # app state machine (phase, era, chat, sound)
 │   ├── lab/                   # everything 3D
 │   │   ├── Lab.tsx            # the single Canvas, camera rig, lights, post-processing
 │   │   ├── Hangar.tsx         # time lab: PBR materials by mesh name, dust motes
@@ -132,8 +132,11 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Navigation.tsx     # navigation plates and the EVENTS control
 │   │   ├── Reticle.tsx        # chronometer dial
 │   │   ├── EraSelect.tsx      # era picker
-│   │   ├── Arrival.tsx        # flash, white-out, arrival screen
-│   │   └── Drawer.tsx         # section panel (coming soon)
+│   │   └── Arrival.tsx        # flash, white-out, arrival screen
+│   ├── pages/                 # module pages: /competitions /gallery /about /sponsors /contact /hospitality
+│   │   ├── SubPageLayout.tsx  # shared bar, hero and footer
+│   │   └── modules.ts         # the six modules (rail plates and nav strip)
+│   ├── data/festData.ts       # fest content, mirrored from Tekron 2.0 until 3.0 is confirmed
 │   ├── chitrangda/            # the assistant
 │   │   ├── Chitrangda.tsx     # launcher, full-body stage and console
 │   │   ├── service.ts         # answers (swap in a live model here)
@@ -162,7 +165,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 
 ### State
 
-`src/store/useApp.ts` is a small Zustand store. `phase` moves through `hub` → `era` → `warp` → `arrival`. Beside it are `era`, `drawer`, `chat`, `sound` and `loadError`.
+`src/store/useApp.ts` is a small Zustand store. `phase` moves through `hub` → `era` → `warp` → `arrival`. Beside it are `era`, `chat`, `sound` and `loadError`.
 
 ### One canvas, no per-frame React
 
