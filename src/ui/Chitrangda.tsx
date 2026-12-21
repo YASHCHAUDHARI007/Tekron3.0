@@ -63,7 +63,7 @@ function Panel({ onClose }: { onClose: () => void }) {
         <img src={AVATAR} alt="" width={40} height={40} />
         <div className="flex-1">
           <p className="chat-name">Chitrangda</p>
-          <p className="chat-status">CHRONO-AI ASSISTANT // ONLINE</p>
+          {/* <p className="chat-status">Chitrangda</p> */}
         </div>
         <button type="button" className="icon-btn" aria-label="Close chat" onClick={onClose}>
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
