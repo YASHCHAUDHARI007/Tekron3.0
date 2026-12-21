@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GREETING, QUICK_PROMPTS } from './knowledge'
@@ -141,7 +142,8 @@ function Stage({ onClose }: { onClose: () => void }) {
   const cancel = () => { setFlow({ mode: 'chat' }); setActions([]); void speak(thread.current, 'No problem. Ask me anything about Tekron 3.0.') }
   const toLab = () => onClose()
   const toProfile = () => useApp.getState().set({ chat: false, chatMode: 'chat', profile: true })
-  const toEvents = () => { zoom(1); useApp.getState().set({ phase: 'era', chat: false, chatMode: 'chat' }) }
+  const navigate = useNavigate()
+  const toEvents = () => { navigate('/'); zoom(1); useApp.getState().set({ phase: 'era', chat: false, chatMode: 'chat' }) }
 
   async function answerRegister(f: Extract<Flow, { mode: 'register' }>, v: string, shown: string) {
     const step = REGISTER[f.step]
