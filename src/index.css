@@ -192,26 +192,72 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .chit-tip { position: absolute; right: 74px; top: 50%; translate: 0 -50%; padding: 6px 10px; white-space: nowrap; font-size: 0.8rem; background: var(--glass); border: 1px solid var(--line); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .chit-wrap:hover .chit-tip, .chit-fab:focus-visible + .chit-tip { opacity: 1; }
 
-.chat {
-  display: flex; flex-direction: column; width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100dvh - 130px));
-  background: var(--glass); backdrop-filter: blur(22px) saturate(0.6); border: 1px solid var(--line);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08); transform-origin: bottom right;
+/* Open state: full-body stage. --fig-h is her height; the console sits just clear of her face. */
+.chit-scrim { position: fixed; inset: 0 0 0 auto; z-index: 19; /* under the nav, so EVENTS and the left rail stay bright */ width: min(100vw, 980px); pointer-events: none;
+  background: linear-gradient(270deg, rgba(4, 5, 8, 0.88) 0%, rgba(4, 5, 8, 0.52) 48%, transparent 100%); }
+.chit-figure { --fig-h: min(clamp(440px, 74vh, 760px), calc(100dvh - 110px)); position: fixed; right: 22px; bottom: 0; z-index: 44;
+  height: var(--fig-h); aspect-ratio: 512 / 535; pointer-events: none; transform-origin: bottom right; }
+.chit-floor { position: absolute; left: 8%; right: 6%; bottom: -34px; height: 68px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 55%, transparent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset; }
+.chit-sway, .chit-breathe, .chit-nod, .chit-body { position: absolute; inset: 0; will-change: transform; }
+.chit-breathe { transform-origin: 50% 100%; animation: breathe 4.2s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.009); } }
+.chit-nod { transform-origin: 48% 100%; }
+.is-speaking .chit-nod { animation: nod 1.7s ease-in-out infinite; }
+@keyframes nod { 0%, 100% { transform: rotate(0) translateY(0); } 35% { transform: rotate(-0.45deg) translateY(-1.5px); } 70% { transform: rotate(0.2deg) translateY(0.5px); } }
+.chit-body { filter: contrast(1.04) saturate(0.92) drop-shadow(0 0 24px rgba(255, 255, 255, 0.1)) drop-shadow(-14px 18px 34px rgba(0, 0, 0, 0.92)); }
+.chit-body img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; user-select: none; }
+.chit-mouth.chit-mouth { inset: auto; left: calc(195 / 512 * 100%); top: calc(143 / 535 * 100%); width: calc(80 / 512 * 100%); height: calc(56 / 535 * 100%); opacity: 0; }
+.chit-rim { position: absolute; left: 14%; top: 14%; width: 66%; height: 46%; border-radius: 50%; opacity: 0.5; transition: opacity 0.5s ease;
+  background: radial-gradient(closest-side, rgba(236, 242, 255, 0.22), transparent); }
+.is-speaking .chit-rim { opacity: 1; }
+
+.chit-console { position: fixed; z-index: 46; bottom: 108px; /* clears the EVENTS control */ display: flex; flex-direction: column;
+  right: calc(22px + min(clamp(440px, 74vh, 760px), calc(100dvh - 110px)) * 512 / 535 * 0.7); width: clamp(340px, 29vw, 430px);
+  background: rgba(6, 7, 10, 0.88); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.75); }
+.chit-link { position: absolute; right: -34px; top: 30px; width: 34px; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.25)); }
+.chit-link::after { content: ''; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 999px; background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); }
+.chit-head { display: flex; align-items: center; gap: 12px; padding: 14px 12px 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.chit-name { font: 700 15px/1 var(--font-display); letter-spacing: 0.32em; color: #fff; }
+.chit-status { display: flex; align-items: center; gap: 8px; margin-top: 7px; font: 600 10.5px/1 var(--font-display); letter-spacing: 0.22em; color: #aeb5c0; }
+.chit-dot { width: 6px; height: 6px; border-radius: 999px; background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, 0.7); }
+.chit-wave { display: inline-flex; align-items: center; gap: 2px; height: 10px; }
+.chit-wave i { width: 2px; height: 100%; background: #fff; transform-origin: 50% 50%; animation: wave 0.9s ease-in-out infinite; }
+.chit-wave i:nth-child(2) { animation-delay: -0.3s; } .chit-wave i:nth-child(3) { animation-delay: -0.6s; } .chit-wave i:nth-child(4) { animation-delay: -0.15s; }
+@keyframes wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.chit-close { display: grid; place-items: center; width: 44px; height: 44px; color: #fff; background: transparent; border: 1px solid transparent; cursor: pointer; transition: border-color 0.2s; }
+.chit-close:hover { border-color: rgba(255, 255, 255, 0.35); }
+.chit-log { overflow-y: auto; max-height: clamp(150px, 30vh, 290px); min-height: 96px; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+.msg { max-width: 92%; font-size: 0.92rem; line-height: 1.55; white-space: pre-line; color: #f5f7fa; }
+.msg-bot { align-self: flex-start; padding: 2px 0 2px 14px; border-left: 2px solid rgba(255, 255, 255, 0.55); }
+.msg-bot.is-live { cursor: pointer; }
+.msg-me { align-self: flex-end; padding: 8px 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 14px; }
+.chip { min-height: 36px; padding: 0 12px; font-size: 0.8rem; color: #e6e9ef; background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); cursor: pointer; transition: border-color 0.2s, background 0.2s, color 0.2s; }
+.chip:hover, .chip:focus-visible { border-color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.06); color: #fff; }
+.chit-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.chit-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; color: #f5f7fa; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.16); font-size: 0.95rem; }
+.chit-form input::placeholder { color: #7d8490; }
+.chit-form input:focus { outline: none; border-color: rgba(255, 255, 255, 0.6); }
+.chit-send { min-height: 44px; padding: 0 18px; font: 700 13px/1 var(--font-display); letter-spacing: 0.24em; color: #000; background: #fff; border: 0; cursor: pointer; transition: box-shadow 0.2s, opacity 0.2s; }
+.chit-send:hover:not(:disabled) { box-shadow: 0 0 28px rgba(255, 255, 255, 0.3); }
+.chit-send:disabled { opacity: 0.45; cursor: default; }
+.chit-wrap { transition: opacity 0.3s ease, transform 0.3s var(--ease); }
+.chit-wrap[data-hidden] { opacity: 0; transform: scale(0.9); pointer-events: none; }
+
+/* Narrow screens: console docks to the bottom, she stands above it with a soft fade at the waist. */
+@media (max-width: 760px) {
+  .chit-scrim { width: 100vw; background: linear-gradient(0deg, rgba(4, 5, 8, 0.92) 0%, rgba(4, 5, 8, 0.6) 55%, transparent 100%); }
+  .chit-figure { --fig-h: min(56vh, 520px); right: 50%; translate: 50% 0; bottom: 30vh; mask-image: linear-gradient(0deg, transparent 0%, #000 22%); }
+  .chit-floor, .chit-link { display: none; }
+  .chit-console { left: 12px; right: 12px; bottom: 12px; width: auto; }
+  .chit-log { max-height: 22vh; min-height: 72px; }
+  nav[data-chat] ul { opacity: 0 !important; pointer-events: none; } /* she stands centred on phones */
 }
-.chat-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; border-bottom: 1px solid var(--line); }
-.chat-head img { width: 40px; height: 40px; border-radius: 999px; image-rendering: pixelated; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); }
-.chat-name { font: 700 1.15rem/1 var(--font-display); letter-spacing: 0.16em; }
-.chat-status { margin-top: 4px; font-size: 0.7rem; letter-spacing: 0.14em; color: var(--color-silver); }
-.chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
-.msg { max-width: 86%; padding: 10px 13px; font-size: 0.92rem; line-height: 1.5; white-space: pre-line; }
-.msg-bot { align-self: flex-start; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); color: #dfe3ea; }
-.msg-me { align-self: flex-end; background: var(--color-paper); color: #000; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
-.chip { min-height: 36px; padding: 0 12px; font-size: 0.82rem; color: var(--color-paper); background: transparent; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
-.chip:hover { border-color: var(--line-on); background: rgba(255, 255, 255, 0.05); }
-.chat-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
-.chat-form input { flex: 1; min-height: 44px; padding: 0 14px; color: var(--color-paper); background: rgba(0, 0, 0, 0.5); border: 1px solid var(--line); font-size: 0.95rem; }
-.chat-form input::placeholder { color: #7d8490; }
-.chat-form input:focus { outline: none; border-color: var(--line-on); }
+@media (prefers-reduced-motion: reduce) { .chit-breathe, .is-speaking .chit-nod, .chit-wave i { animation: none; } }
+
 .typing { display: inline-flex; gap: 5px; padding: 14px 14px; }
 .typing i { width: 5px; height: 5px; border-radius: 999px; background: #cfd4dc; animation: blink 1.2s infinite ease-in-out; }
 .typing i:nth-child(2) { animation-delay: 0.15s; } .typing i:nth-child(3) { animation-delay: 0.3s; }

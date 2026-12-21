@@ -110,7 +110,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 ├── index.html                 # entry, static favicon fallbacks, page title
 ├── public/                    # served as-is
 │   ├── models/                # stealth_starship.glb, lab_chamber.glb, black_portal.glb
-│   ├── images/                # logo emblem, wordmark, Chitrangda avatar
+│   ├── images/                # logo emblem, wordmark, Chitrangda avatar and full-body frames
 │   └── favicon*, apple-touch-icon.png
 ├── src/
 │   ├── main.tsx               # React root, starts the animated favicon
@@ -134,7 +134,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Arrival.tsx        # flash, white-out, arrival screen
 │   │   └── Drawer.tsx         # section panel (coming soon)
 │   ├── chitrangda/            # the assistant
-│   │   ├── Chitrangda.tsx     # chat widget
+│   │   ├── Chitrangda.tsx     # launcher, full-body stage and console
 │   │   ├── service.ts         # answers (swap in a live model here)
 │   │   └── knowledge.ts       # knowledge base
 │   └── lib/
@@ -238,6 +238,8 @@ Mesh-name prefixes (`wall_`, `rib_`, `trim_`, `deck_`, `pad_`, `light_`, `portal
 ## Chitrangda assistant
 
 The chat widget is in `src/chitrangda/Chitrangda.tsx`. Answers come from `askChitrangda(query, history)` in `src/chitrangda/service.ts`, matched against `src/chitrangda/knowledge.ts`.
+
+Closed, she is a portrait button at the bottom-right. Opened, she steps up full-body at the right edge, with the conversation console beside her. She breathes, follows the pointer slightly and nods while she talks. Her mouth moves in step with the typed reply, using two open-mouth overlays cut from the sprite sheet and laid over the idle pose. Press Esc or ×, or launch EVENTS, to close her.
 
 To plug in a live model or a RAG endpoint, change only the service. The widget doesn't need to know.
 
