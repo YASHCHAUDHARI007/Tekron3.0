@@ -19,7 +19,7 @@ function useClock(hands: React.RefObject<SVGGElement[]>) {
       const d = new Date()
       const m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60
       for (const g of hands.current) {
-        const k = g.dataset.hand, deg = k === 's' ? d.getSeconds() * 6 : k === 'm' ? m * 6 : h * 30
+        const deg = g.dataset.hand === 'm' ? m * 6 : h * 30
         // keep turning forward through 60 -> 0 instead of spinning back
         const prev = Number(g.dataset.deg ?? deg)
         const next = prev + ((((deg - prev) % 360) + 360) % 360)
@@ -88,11 +88,6 @@ export default function Lockup() {
               <line x1={P.x} y1={P.y + 6} x2={P.x} y2={P.y - len} strokeWidth={w} />
             </g>
           ))}
-          <g ref={add} data-hand="s" className="hand" style={{ transformOrigin: `${P.x}px ${P.y}px` }}>
-            <line className="halo" x1={P.x} y1={P.y + 14} x2={P.x} y2={P.y - 64} strokeWidth="3.6" />
-            <line x1={P.x} y1={P.y + 14} x2={P.x} y2={P.y - 64} strokeWidth="1.4" />
-            <circle cx={P.x} cy={P.y - 64} r="2.4" className="tip" />
-          </g>
           <circle cx={P.x} cy={P.y} r="5" className="cap" strokeWidth="2.2" />
         </g>
       </svg>
