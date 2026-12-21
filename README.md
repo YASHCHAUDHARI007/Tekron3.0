@@ -122,7 +122,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Hangar.tsx         # time lab: PBR materials by mesh name, dust motes
 │   │   ├── Portal.tsx         # black portal: counter-rotating rings, event-horizon shader
 │   │   ├── Ship.tsx           # starship, plasma thrusters, needle sparks, lights
-│   │   ├── livery.ts          # hull paint shader and TEKRON markings
+│   │   ├── livery.ts          # hull paint shader (all liveries) and TEKRON markings
 │   │   ├── Tunnel.tsx         # warp corridor, streaks, star dome, white exit portal
 │   │   ├── rig.ts             # mutable animation state read every frame
 │   │   └── cinematic.ts       # GSAP master timeline for the warp

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { sfx } from '../lib/sound'
 import type { EraId } from '../lib/eras'
+import { LIVERY_KEY, savedLivery, type LiveryId } from '../config/shipLiveries'
 
 // hub -> era (era select) -> warp (the five-beat cutscene) -> arrival
 export type Phase = 'hub' | 'era' | 'warp' | 'arrival'
@@ -13,6 +14,8 @@ type State = {
   chat: boolean
   loadError: boolean
   sound: boolean
+  livery: LiveryId
+  setLivery: (l: LiveryId) => void
   set: (p: Partial<State>) => void
   toggleSound: () => void
 }
@@ -24,6 +27,11 @@ export const useApp = create<State>()((set, get) => ({
   chat: false,
   loadError: false,
   sound: false,
+  livery: savedLivery(),
+  setLivery: (livery) => {
+    try { localStorage.setItem(LIVERY_KEY, livery) } catch { /* private mode: the pick lasts this visit */ }
+    set({ livery })
+  },
   set,
   toggleSound: () => {
     const sound = !get().sound
