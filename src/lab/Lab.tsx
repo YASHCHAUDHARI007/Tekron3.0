@@ -1,76 +1,137 @@
 import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Suspense, useState } from 'react'
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
+import { Suspense, useRef, useState } from 'react'
 import * as THREE from 'three'
 import Hangar from './Hangar'
-import { rig } from './rig'
-import Ship from './Ship'
+import Portal from './Portal'
+import { HOVER, rig } from './rig'
+import Ship, { ModelBoundary } from './Ship'
 import Tunnel from './Tunnel'
 
-const TAN = Math.tan((38 * Math.PI) / 360)
-// Distance at which the ship's wingspan takes `frac` of the viewport width.
-const fit = (aspect: number, frac: number) => 6.5 / (frac * 2 * TAN * aspect)
+const v = new THREE.Vector3()
+const look = new THREE.Vector3()
+const a = new THREE.Vector3()
+const b = new THREE.Vector3()
+const mix = (out: THREE.Vector3, p: THREE.Vector3, q: THREE.Vector3, t: number) => out.copy(p).lerp(q, t)
 
+// Three framings blended by rig.zoom (hub -> era) and rig.chase (-> behind the ship).
 function CameraRig() {
   useFrame((s) => {
     const cam = s.camera as THREE.PerspectiveCamera
-    const aspect = s.size.width / s.size.height
     const t = s.clock.elapsedTime
-    const e = rig.zoom
-    const hub = Math.max(11.5, fit(aspect, 0.78))
-    const hero = Math.max(7, fit(aspect, 0.8))
-    const d = hub + (hero - hub) * e
-    const portrait = aspect < 1
-    const dx = (portrait ? 0 : 0.28 * e) + Math.sin(t * 0.15) * 0.35 * (1 - e)
-    const ly = 1.5 - (portrait ? 4.2 : 1.1) * e
-    // behind the ship, looking down the tunnel
-    const c = rig.chase
-    const px = dx * d * (1 - c)
-    const py = ly + (0.09 + 0.05 * e) * d * (1 - c) + 1.0 * c
-    const pz = d + (10.5 - d) * c
-    const shake = rig.shake * 0.1
-    cam.position.set(px + (Math.random() - 0.5) * shake, py + (Math.random() - 0.5) * shake, pz)
-    cam.lookAt(0, ly, -9 * c)
-    const fov = 38 + c * 12 + rig.speed * 2
-    if (cam.fov !== fov) {
-      cam.fov = fov
+    const portrait = s.size.width < s.size.height
+    const sy = HOVER + rig.lift
+    // hub: high three-quarter view, ship in front, portal looming behind
+    if (portrait) {
+      a.set(3.6, 5.2, 19 + Math.sin(t * 0.12) * 0.4)
+      look.set(-1.2, 2.2, -8)
+    } else {
+      a.set(5.2, 3.3, 11.5 + Math.sin(t * 0.12) * 0.4)
+      look.set(-2.4, 2.3, -10)
+    }
+    // era select: low hero angle under the ship
+    if (portrait) b.set(2.4, 0.9, 15.5)
+    else b.set(4.6, 0.75, 11.5)
+    mix(v, a, b, rig.zoom)
+    const lookE = portrait ? b.set(-0.6, 4.2, -12) : b.set(-1.4, 3.5, -12)
+    look.lerp(lookE, rig.zoom)
+    // chase: behind and slightly below the ship
+    // one continuous chase framing, rear three-quarter; push > 0 closes in on the exit, push < 0 pulls back for hyper
+    const back = 8.5 - rig.push * 3.2
+    a.set(rig.camX + Math.sin(t * 0.7) * 0.35, sy + 1.25 + rig.camY + Math.max(rig.push, 0) * 2.0, rig.shipZ + back * (portrait ? 1.35 : 1))
+    v.lerp(a, rig.chase)
+    look.lerp(b.set(0, sy + 0.55 + Math.max(rig.push, 0) * 2.6, rig.shipZ - 14), rig.chase) // push: look over the hull at the exit
+    // rumble: summed sines, not random, so it reads as a vibration rather than noise
+    const sh = rig.shake * 0.12
+    v.x += (Math.sin(t * 37) + Math.sin(t * 23.1)) * sh
+    v.y += (Math.sin(t * 41.3) + Math.sin(t * 19.7)) * sh
+    cam.position.copy(v)
+    cam.lookAt(look)
+    cam.rotateZ((rig.bank + rig.roll * rig.warp) * 0.5 * rig.chase) // camera leans with the ship's bank
+    if (cam.fov !== rig.fov) {
+      cam.fov = rig.fov
       cam.updateProjectionMatrix()
     }
   })
   return null
 }
 
-export default function Lab({ frameloop }: { frameloop: "always" | "never" }) {
-  const [dpr, setDpr] = useState(2)
+function Lights() {
+  const key = useRef<THREE.DirectionalLight>(null)
+  const top = useRef<THREE.DirectionalLight>(null)
+  const portal = useRef<THREE.PointLight>(null)
+  const tunnel = useRef<THREE.DirectionalLight>(null)
+  const rim = useRef<THREE.DirectionalLight>(null)
+  useFrame(() => {
+    tunnel.current!.intensity = rig.warp * (2.0 + rig.throttle * 0.3)
+    rim.current!.intensity = rig.warp * 5.5
+    const lab = rig.warp < 0.5 ? 1 : 0
+    top.current!.intensity = 1.5 * (1 - 0.6 * rig.dim) * lab
+    key.current!.intensity = 0.9 * (1 - 0.5 * rig.dim) * lab
+    portal.current!.intensity = rig.portal * rig.portal * 420 * lab
+  })
+  return (
+    <>
+      <hemisphereLight args={['#aab4c8', '#000000', 0.18]} />
+      <directionalLight ref={top} position={[0, 14, 2]} color="#eef3ff" />
+      <directionalLight ref={key} position={[-8, 6, 12]} color="#dfe5f0" />
+      {/* rim behind and above the ship, toward the camera */}
+      <spotLight position={[0, 10, -14]} angle={0.45} penumbra={1} intensity={160} distance={40} color="#f2f5ff" />
+      {/* tunnel key: the black void has no fixtures, so the hull needs its own cool light */}
+      <directionalLight ref={tunnel} position={[6, 8, -6]} color="#dbe4ff" intensity={0} />
+      {/* cold rim from far ahead: traces the black hull's silhouette against the void */}
+      <directionalLight ref={rim} position={[-4, 5, -30]} color="#f4f7ff" intensity={0} />
+      <pointLight ref={portal} position={[0, 6, -27]} distance={45} decay={2} color="#e6ecff" />
+    </>
+  )
+}
+
+function Post() {
+  return (
+    <EffectComposer multisampling={2}>
+      <Bloom luminanceThreshold={0.92} luminanceSmoothing={0.08} intensity={0.75} mipmapBlur />
+      <Vignette offset={0.32} darkness={0.75} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+    </EffectComposer>
+  )
+}
+
+export default function Lab({ frameloop }: { frameloop: 'always' | 'never' }) {
+  const [dpr, setDpr] = useState(1.5)
   return (
     <Canvas
       frameloop={frameloop}
       dpr={[1, dpr]}
-      camera={{ fov: 38, near: 0.1, far: 260, position: [0, 3, 14.5] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      onCreated={({ gl }) => {
-        gl.toneMappingExposure = 1.15
+      camera={{ fov: 40, near: 0.1, far: 320, position: [7, 4.4, 15] }}
+      gl={{ antialias: false, powerPreference: 'high-performance' }}
+      onCreated={(st) => {
+        st.gl.toneMappingExposure = 1.1
+        if (import.meta.env.DEV) Object.assign(window, { __r3f: st })
       }}
     >
-      <PerformanceMonitor onDecline={() => setDpr(1.25)} onIncline={() => setDpr(2)} />
-      <color attach="background" args={['#04061c']} />
-      <fogExp2 attach="fog" args={['#050824', 0.018]} />
-      <hemisphereLight args={['#7f9cff', '#2a1440', 1.1]} />
-      <directionalLight position={[7, 9, 10]} intensity={3.4} color="#ffb877" />
-      <directionalLight position={[-9, 5, -8]} intensity={3.2} color="#4dd7ff" />
-      <pointLight position={[0, 0.3, 0]} intensity={30} distance={14} color="#2fb8ff" decay={2} />
+      <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
+      <color attach="background" args={['#000000']} />
+      <fogExp2 attach="fog" args={['#030405', 0.012]} />
+      <Lights />
       <Suspense fallback={null}>
-        <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={3} color="#ffb070" position={[6, 6, 8]} scale={[10, 4, 1]} />
-          <Lightformer form="rect" intensity={3} color="#4dd7ff" position={[-8, 4, -6]} scale={[12, 3, 1]} />
-          <Lightformer form="ring" intensity={2} color="#ffffff" position={[0, 9, 0]} scale={8} rotation-x={Math.PI / 2} />
-          <Lightformer form="rect" intensity={1.2} color="#2a54ff" position={[0, -3, 4]} scale={[14, 2, 1]} />
+        {/* dark studio IBL: linear overhead strips and cool silver side bounce so bevels catch light */}
+        <Environment resolution={256} frames={1}>
+          {[-14, -6, 2, 10].map((z) => (
+            <Lightformer key={z} form="rect" intensity={5} color="#ffffff" position={[0, 10, z]} rotation-x={Math.PI / 2} scale={[18, 0.6, 1]} />
+          ))}
+          <Lightformer form="rect" intensity={1.4} color="#c9d3e6" position={[-12, 4, 0]} rotation-y={Math.PI / 2} scale={[20, 6, 1]} />
+          <Lightformer form="rect" intensity={1.1} color="#c9d3e6" position={[12, 4, 0]} rotation-y={-Math.PI / 2} scale={[20, 6, 1]} />
+          <Lightformer form="ring" intensity={2.5} color="#ffffff" position={[0, 5, -22]} scale={6} />
         </Environment>
+        <ModelBoundary name="lab_chamber.glb"><Hangar /></ModelBoundary>
+        <ModelBoundary name="black_portal.glb"><Portal /></ModelBoundary>
         <Ship />
+        <Tunnel />
       </Suspense>
-      <Hangar />
-      <Tunnel />
       <CameraRig />
+      <Post />
     </Canvas>
   )
 }

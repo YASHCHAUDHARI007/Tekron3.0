@@ -12,12 +12,9 @@
   "dependencies": {
     "@fontsource-variable/big-shoulders-display": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
-    "@fontsource-variable/reem-kufi": "^5.3.1",
-    "@fontsource/chakra-petch": "^5.3.1",
-    "@fontsource/libre-caslon-text": "^5.3.1",
-    "@fontsource/limelight": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "framer-motion": "^15.0.3",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
