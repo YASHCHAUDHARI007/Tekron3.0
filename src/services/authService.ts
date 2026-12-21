@@ -6,8 +6,8 @@
 export interface RegisteredEvent {
   id: string
   eventName: string
-  era: '0850' | '1920' | '2199'
-  eraLabel: 'Arabian Nights' | 'Retro 1900s' | 'Future Era'
+  era?: '0850' | '1920' | '2199' // era events only; competitions have none
+  eraLabel?: 'Arabian Nights' | 'Retro 1900s' | 'Future Era'
   category: string // e.g. Hackathon, Robotics, Gaming, Design
   status: 'REGISTERED' | 'PARTICIPATED' | 'FINALIST' | 'WINNER'
   result: string // e.g. "Pending", "1st Place", "Top 10 Finalist", "Participated"
@@ -115,6 +115,18 @@ export async function updateAvatar(id: string, avatar: TekronUser['avatar']): Pr
   if (!user) return null
   user.avatar = avatar
   save(users)
+  return strip(user)
+}
+
+// Adds an event to the user's dossier once; registering again is a no-op.
+export async function registerForEvent(id: string, event: Pick<RegisteredEvent, 'id' | 'eventName' | 'category'>): Promise<PublicUser | null> {
+  const users = load()
+  const user = users.find((u) => u.id === id)
+  if (!user) return null
+  if (!user.events.some((e) => e.id === event.id)) {
+    user.events.push({ ...event, status: 'REGISTERED', result: 'Pending', registeredAt: new Date().toISOString() })
+    save(users)
+  }
   return strip(user)
 }
 

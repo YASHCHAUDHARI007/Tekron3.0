@@ -1,0 +1,29 @@
+/* Gallery: asymmetric contact sheet and lightbox */
+.gal-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: clamp(150px, 19vw, 224px); grid-auto-flow: dense; gap: 12px; }
+.pg-card.gal-shot { --cut: 14px; display: block; grid-column: span var(--c); grid-row: span var(--r); min-width: 0; padding: 5px; text-align: left; }
+.gal-frame { position: relative; display: block; width: 100%; height: 100%; overflow: hidden;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.gal-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale 600ms var(--ease-hw); }
+.gal-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(3, 4, 7, 0.6)); }
+.gal-shot:is(:hover, :focus-visible) img { scale: 1.03; }
+.gal-strip { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 14px 18px 14px 14px;
+  font-size: 0.9rem; line-height: 1.4; color: #fff; background: rgba(3, 4, 7, 0.88); border-top: 1px solid rgba(255, 255, 255, 0.22);
+  translate: 0 100%; transition: translate 260ms var(--ease-hw); }
+.gal-shot:is(:hover, :focus-visible) .gal-strip { translate: 0 0; }
+.gal-tag { display: block; font: 500 10px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.18em; color: #aeb5c0; }
+@media (hover: none) { .gal-strip { translate: 0 0; } }
+@media (max-width: 767px) {
+  .gal-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  .pg-card.gal-shot { grid-column: auto; grid-row: auto; }
+  .gal-frame { height: auto; aspect-ratio: var(--ar); }
+}
+
+.pg-dialog.gal-box { width: min(1200px, calc(100vw - 24px)); }
+.gal-box figure { position: relative; margin: 0; }
+.gal-box img { display: block; width: 100%; height: auto; max-height: min(85vh, calc(88dvh - 112px)); object-fit: contain; background: #000; }
+.gal-close { position: absolute; z-index: 1; top: 10px; right: 10px; min-width: 44px; min-height: 44px; }
+.gal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.gal-bar figcaption { display: grid; gap: 7px; color: #fff; }
+.gal-bar .btn { min-height: 44px; }
+
+@media (prefers-reduced-motion: reduce) { .gal-frame img, .gal-strip { transition: none; } .gal-shot:is(:hover, :focus-visible) img { scale: 1; } }
