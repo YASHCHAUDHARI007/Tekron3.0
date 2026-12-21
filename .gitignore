@@ -30,3 +30,5 @@ server/server
 /tekron
 .vercel
 .env*
+/stealth_starship.glb
+/WhatsApp Image*
