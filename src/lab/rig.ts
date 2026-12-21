@@ -1,22 +1,33 @@
-// Mutable animation state: GSAP tweens it, useFrame and the DOM overlays read it. Never React state.
-export const rig = {
-  yaw: Math.PI - 0.55, // ship heading; nose is local -Z
-  bank: 0,
+// Mutable animation state: GSAP tweens it, useFrame reads it. Never React state.
+const IDLE = {
+  zoom: 0, // 0 hub framing, 1 low hero framing (era select)
+  chase: 0, // 0 era framing, 1 camera behind the ship
+  push: 0, // push-in toward the exit portal; negative pulls the chase camera back
+  fov: 40,
   shake: 0,
-  glow: 1, // engine emissive multiplier: idle ~1, ignition flare ~4
-  burst: 0.15, // exhaust streak intensity 0..1
-  warp: 0, // 0 hangar, 1 tunnel
-  speed: 0, // tunnel scroll speed
-  glitch: 0,
-  labZ: 0, // hangar rushes toward the camera while warping away
-  zoom: 0, // 0 hub framing, 1 hero framing (era select)
-  chase: 0, // 1 once the camera sits behind the ship in the tunnel
-  era: 0, // tint selector for the tunnel: 0 arabian, 1 retro, 2 future
+  camX: 1.1, // chase camera side offset (right of the tail)
+  camY: 0, // chase camera height offset; negative = low hero angle
+  jitter: 0, // high-G hull vibration during hyper build-up 0..1
+  roll: 0, // set per frame by the wormhole: bank into its curve (radians)
+  turn: 0, // set per frame by the wormhole: signed yaw rate, bends the wake trails
+  dim: 0, // hangar lights: 0 full, 1 dimmed for ignition
+  yaw: -0.55, // ship heading; 0 = nose straight at the portal (-Z); idle shows the flank to the hub camera
+  pitch: 0,
+  bank: 0,
+  lift: 0, // hover height above the pad
+  shipZ: 0, // travel down the runway toward the portal
+  throttle: 0.15, // thruster flame: 0.15 idle pilot glow, ~1 lift-off, 1.8-2.5 full burn
+  puff: 0, // brake shock-puff at the nozzles 0..1
+  stretch: 1, // relativistic stretch along the travel axis
+  pinch: 1, // transverse squeeze
+  portal: 0, // 0 dormant, 1 ignited
+  warp: 0, // 0 lab, 1 black tunnel
+  speed: 0, // warp amount after the breach: 0.15 cruising, 1 at peak acceleration
+  ring: 0, // snap-brake shockwave 0..1
+  exit: 0, // white exit portal 0 far/closed .. 1 filling the frame
+  era: 0,
 }
-
-export function resetRig() {
-  Object.assign(rig, { yaw: Math.PI - 0.55, bank: 0, shake: 0, glow: 1, burst: 0.15, warp: 0, speed: 0, glitch: 0, labZ: 0, zoom: 0, chase: 0 })
-}
-
+export const rig = { ...IDLE }
+export const resetRig = () => Object.assign(rig, IDLE)
+export const HOVER = 1.15 // ship rest height above the deck at idle
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-
