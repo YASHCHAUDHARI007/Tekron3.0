@@ -39,8 +39,6 @@ export default function Navigation() {
       </ul>
       <div className="pointer-events-auto absolute bottom-8 left-1/2 -translate-x-1/2 max-sm:bottom-24">
         <button type="button" className="launch" onClick={() => { zoom(1); useApp.getState().set({ phase: 'era', chat: false }) }}>
-          <span className="tick tick-tl" aria-hidden /><span className="tick tick-tr" aria-hidden />
-          <span className="tick tick-bl" aria-hidden /><span className="tick tick-br" aria-hidden />
           <Reticle idle />
           <span>
             <span className="launch-title">EVENTS</span>

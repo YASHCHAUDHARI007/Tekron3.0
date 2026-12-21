@@ -1,0 +1,105 @@
+/* Chamfered avionics hardware: every button, capsule, chip and badge in the HUD.
+   Circular on purpose (not listed here): the crew avatar, Chitrangda's launcher, the emblem and the beacon lenses.
+   The element is clipped to its chamfered silhouette and paints its own border inside it: straight edges from an
+   inset shadow, the two 45° cuts from corner gradients. A plain border would be sliced off along the diagonals. */
+@property --edge { syntax: '<color>'; inherits: false; initial-value: rgba(255, 255, 255, 0.24); }
+@keyframes hw-glaze { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+:where(.btn, .icon-btn, .auth-cap, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card, .msg-me, .ev-status), .livery::before {
+  --cut: 8px; --bw: 1px; --ease-hw: cubic-bezier(0.22, 1, 0.36, 1);
+  --face: linear-gradient(180deg, rgba(20, 22, 28, 0.9) 0%, rgba(7, 8, 12, 0.94) 100%);
+  --d: calc(var(--cut) * 0.7071); /* corner to cut, measured along the diagonal */
+  --tile: calc(var(--cut) + 4px) calc(var(--cut) + 4px);
+  --a: 135deg; --b: 315deg; --pa: 0 0; --pb: 100% 100%;
+  --clip: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  position: relative; isolation: isolate; border: 0; border-radius: 0; clip-path: var(--clip);
+  background:
+    linear-gradient(var(--a), transparent var(--d), var(--edge) 0 calc(var(--d) + var(--bw)), transparent 0) var(--pa) / var(--tile) no-repeat,
+    linear-gradient(var(--b), transparent var(--d), var(--edge) 0 calc(var(--d) + var(--bw)), transparent 0) var(--pb) / var(--tile) no-repeat,
+    var(--face);
+  box-shadow: inset 0 0 0 var(--bw) var(--edge), inset 0 calc(var(--bw) + 1px) 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc; transition: --edge 220ms var(--ease-hw), color 220ms var(--ease-hw), scale 110ms ease;
+}
+/* Zero-specificity states, so each control's own rules below can adjust them */
+:where(.btn, .icon-btn, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card):where(button:not(:disabled), a) {
+    cursor: pointer;
+    /* leading-edge accent bar, lit on hover */
+    &::before { content: ''; position: absolute; z-index: -1; left: 0; top: var(--cut); bottom: 0; width: 2px; background: #fff; scale: 1 0; transition: scale 260ms var(--ease-hw); pointer-events: none; }
+    /* specular glaze that crosses the face once per hover */
+    &::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 50%, transparent 70%); transform: translateX(-100%); pointer-events: none; }
+    &:hover, &:focus-visible { --edge: rgba(255, 255, 255, 0.78); color: #fff; }
+    &:hover::before, &:focus-visible::before { scale: 1 1; }
+    &:hover::after { animation: hw-glaze 360ms var(--ease-hw); }
+    &:active { scale: 0.985; --edge: #fff; transition-duration: 110ms; }
+    &:focus-visible { outline: none; --edge: #fff; --bw: 2px; }
+}
+
+/* Mirrored: top-right and bottom-left cut */
+:where(.plate-l) {
+  --a: 225deg; --b: 45deg; --pa: 100% 0; --pb: 0 100%;
+  --clip: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  &::before { top: 0; bottom: var(--cut); }
+}
+
+/* Sizes: 12 CTAs and cards, 10/9 the top consoles, 8 standard, 7 icon keys, 6 chips and badges */
+:where(.launch, .era) { --cut: 12px; }
+.livery::before { --cut: 10px; }
+:where(.auth-cap) { --cut: 9px; }
+:where(.icon-btn, .chit-close) { --cut: 7px; }
+:where(.chip, .msg-me, .ev-status) { --cut: 6px; }
+/* Inside the console and dialogs the panel already blurs what is behind it */
+:where(.chip, .chit-send, .chit-eye, .chit-close, .avatar-card, .msg-me, .ev-status) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Solid keys: the one primary action in a group */
+:where(.btn-solid, .chit-send, .chip-act:first-child, .ev-winner) {
+  --face: #f1f4f8; --edge: #fff; color: #05060a;
+  &:where(button:not(:disabled)):is(:hover, :focus-visible) { --face: #fff; color: #000; }
+  &::after { background: linear-gradient(115deg, transparent 30%, rgba(0, 0, 0, 0.1) 50%, transparent 70%); }
+  &::before { background: #05060a; }
+}
+
+/* EVENTS: brighter edge, one slow chrome scan every 6 s */
+.launch { --edge: rgba(255, 255, 255, 0.55); }
+.launch::after { animation: chassis-sheen 6s ease-in-out infinite 1.5s; }
+.launch:hover::after { animation: hw-glaze 360ms var(--ease-hw); }
+
+/* Side rails: the bar on the spine side stays lit, dim, and goes white on hover */
+.plate::before { scale: 1 1; background: rgba(255, 255, 255, 0.45); transition: background 220ms var(--ease-hw); }
+.plate-r::before { left: auto; right: 0; top: 0; bottom: var(--cut); }
+.plate:is(:hover, :focus-visible)::before { background: #fff; }
+
+/* HULL console: shape on a layer behind it, so the lamp glow and swatch tooltips are not clipped */
+.livery { isolation: isolate; }
+.livery::before { content: ''; position: absolute; inset: 0; z-index: -1;
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 0 rgba(var(--glow), 0.32); --edge: rgba(255, 255, 255, 0.24); transition: none; }
+.livery-label { display: flex; align-items: center; gap: 9px; }
+.livery-label::after { content: ''; width: 1px; height: 14px; background: rgba(255, 255, 255, 0.3); }
+
+/* LOGIN / REGISTER: two keys interlocked along a diagonal seam; each lights its own trapezoid */
+.auth-cap { --seam: 16px; display: flex; align-items: stretch; height: 44px; }
+.auth-cap:hover, .auth-cap:focus-within { --edge: rgba(255, 255, 255, 0.5); }
+.auth-cap button { position: relative; height: 100%; padding: 0 calc(14px + var(--seam) / 2); font: 600 11px/1 var(--font-sans); letter-spacing: 0.2em; text-transform: uppercase;
+  color: #e8ecf2; cursor: pointer; overflow: hidden; transition: background 220ms var(--ease-hw), color 220ms var(--ease-hw); }
+.auth-cap button:first-child { padding-left: 18px; margin-right: calc(var(--seam) / -2); clip-path: polygon(0 0, 100% 0, calc(100% - var(--seam)) 100%, 0 100%); }
+.auth-cap button:last-child { padding-right: 18px; margin-left: calc(var(--seam) / -2); clip-path: polygon(var(--seam) 0, 100% 0, 100% 100%, 0 100%); }
+.auth-cap > span { flex: none; width: 1px; align-self: stretch; background: rgba(255, 255, 255, 0.3); transform: skewX(-20deg); /* atan(16 / 44): the seam runs corner to corner */ }
+.auth-cap button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 50%, transparent 70%); transform: translateX(-100%); pointer-events: none; }
+.auth-cap button:hover, .auth-cap button:focus-visible { background: rgba(255, 255, 255, 0.1); color: #fff; outline: none; }
+.auth-cap button:hover::after { animation: hw-glaze 360ms var(--ease-hw); }
+.auth-cap button:focus-visible { background: rgba(255, 255, 255, 0.16); text-decoration: underline; text-underline-offset: 4px; }
+.auth-cap button:active { background: rgba(255, 255, 255, 0.2); }
+@media (max-width: 1366px) { /* laptops: stay clear of the header's right trace */
+  .auth-cap { --seam: 12px; } .auth-cap button { padding: 0 calc(8px + var(--seam) / 2); font-size: 10px; letter-spacing: 0.14em; }
+  .auth-cap button:first-child { padding-left: 13px; } .auth-cap button:last-child { padding-right: 13px; }
+  .auth-cap > span { transform: skewX(-15deg); } }
+@media (max-width: 639px) { .auth-cap { height: 36px; } }
+
+/* Quick prompts lead with a small diamond */
+.chip:not(.chip-act) { display: inline-flex; align-items: center; gap: 8px; }
+.chip:not(.chip-act)::before { content: ''; position: static; flex: none; width: 5px; height: 5px; scale: 1; rotate: 45deg; background: rgba(255, 255, 255, 0.55); transition: background 220ms; }
+.chip:not(.chip-act):is(:hover, :focus-visible)::before { background: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.btn, .icon-btn, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card)::after, .auth-cap button::after { display: none; }
+}
