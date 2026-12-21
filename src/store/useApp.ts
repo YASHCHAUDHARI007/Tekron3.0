@@ -13,6 +13,7 @@ type State = {
   drawer: Drawer | null
   chat: boolean
   loadError: boolean
+  ready: boolean // 3D scene loaded and drawing; lifts the preloader
   sound: boolean
   livery: LiveryId
   setLivery: (l: LiveryId) => void
@@ -26,6 +27,7 @@ export const useApp = create<State>()((set, get) => ({
   drawer: null,
   chat: false,
   loadError: false,
+  ready: false,
   sound: false,
   livery: savedLivery(),
   setLivery: (livery) => {

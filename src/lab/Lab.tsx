@@ -4,6 +4,7 @@ import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postp
 import { ToneMappingMode } from 'postprocessing'
 import { Suspense, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useApp } from '../store/useApp'
 import Hangar from './Hangar'
 import Portal from './Portal'
 import { HOVER, rig } from './rig'
@@ -98,6 +99,16 @@ function Post() {
   )
 }
 
+// Mounts once everything above it in the Suspense has loaded; flags ready after two drawn frames, so the preloader
+// lifts onto a rendered hangar, not a blank canvas mid shader compile.
+function Ready() {
+  const n = useRef(0)
+  useFrame(() => {
+    if (++n.current === 2) useApp.getState().set({ ready: true })
+  })
+  return null
+}
+
 export default function Lab({ frameloop }: { frameloop: 'always' | 'never' }) {
   const [dpr, setDpr] = useState(1.5)
   return (
@@ -129,6 +140,7 @@ export default function Lab({ frameloop }: { frameloop: 'always' | 'never' }) {
         <ModelBoundary name="black_portal.glb"><Portal /></ModelBoundary>
         <Ship />
         <Tunnel />
+        <Ready />
       </Suspense>
       <CameraRig />
       <Post />
