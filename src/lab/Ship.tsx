@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { Component, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useApp } from '../store/useApp'
+import { applyLivery, markings } from './livery'
 import { HOVER, rig } from './rig'
 
 const URL = '/models/stealth_starship.glb'
@@ -45,15 +46,20 @@ function useShip() {
     model.position.set(-c.x, -box.min.y, -c.z).multiplyScalar(scale)
     model.scale.setScalar(scale)
     const owned: THREE.Material[] = []
+    const marks: THREE.Mesh[] = []
+    wrap.updateMatrixWorld(true) // wrap sits at the origin, so world here is body space
     model.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh) return
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone()
-      mat.envMapIntensity = 1.8 // pick up the lab's strip reflections on the dark hull plates
+      mat.envMapIntensity = 1.0 // strip reflections on the hull plates without turning it to chrome
+      applyLivery(mat, mesh.matrixWorld.clone())
       mesh.material = mat
       owned.push(mat)
+      marks.push(...markings(mesh))
     })
-    return { model, owned, dims: size.multiplyScalar(scale) }
+    for (const m of marks) owned.push(m.material as THREE.Material)
+    return { model, owned, marks, dims: size.multiplyScalar(scale) }
   }, [scene])
 }
 
@@ -227,6 +233,10 @@ const flameMat = (core: boolean, len: number) => new THREE.ShaderMaterial({
   blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   uniforms: { uTime: { value: 0 }, uThr: { value: 0.12 }, uLen: { value: len }, uCore: { value: core ? 1 : 0 }, uPuff: { value: 0 }, uStretch: { value: 1 } },
 })
+// Position lights on the measured wingtips and the dorsal engine block.
+const NAV: [number, number, number][] = [[-3.56, 0.22, 1.72], [3.56, 0.22, 1.72], [0, 2.0, 2.75]]
+const NAV_DOT = new THREE.SphereGeometry(0.028, 10, 8)
+const navMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false })
 const TUBE = new THREE.CylinderGeometry(1, 1, 1, 28, 48, true)
 const DISC = new THREE.CircleGeometry(1, 40)
 
@@ -237,6 +247,9 @@ function Starship() {
   const rear = useRef<THREE.PointLight>(null)
   const under = useRef<THREE.PointLight>(null)
   const pool = useRef<THREE.Mesh>(null)
+  const key = useRef<THREE.SpotLight>(null)
+  const rim = useRef<THREE.SpotLight>(null)
+  const [keyAim, rimAim] = useMemo(() => [new THREE.Object3D(), new THREE.Object3D()], [])
   const flames = useMemo(() => [flameMat(true, 2.2), flameMat(false, 3.1)], []) // mantle 1.4x the core
   const bell = useMemo(() => new THREE.ShaderMaterial({
     vertexShader: bellVert, fragmentShader: bellFrag, transparent: true, depthWrite: false, fog: false,
@@ -269,6 +282,10 @@ function Starship() {
     }
     bell.uniforms.uTime.value = t
     bell.uniforms.uThr.value = rig.throttle
+    const show = 1 - rig.warp // showcase lights belong to the hangar; the tunnel has its own hull lights
+    key.current!.intensity = 70 * show
+    rim.current!.intensity = 45 * show
+    navMat.color.setScalar(3 + 1.5 * Math.max(0, Math.sin(t * 2.2)) ** 8) // slow anti-collision pulse
     const thr = rig.throttle + rig.puff * 1.5
     const flicker = 0.85 + 0.15 * Math.sin(t * 194.8) * Math.sin(t * 106.8) // 31 Hz x 17 Hz thrust flicker on the pad
     rear.current!.intensity = 4 + thr * 45 * breath * flicker
@@ -283,6 +300,9 @@ function Starship() {
     <group ref={g}>
       <group ref={body}>
         <primitive object={ship.model} />
+        {ship.marks.map((m, i) => <primitive key={i} object={m} />)}
+        {/* aerospace position lights: wingtips and dorsal, tiny optical points */}
+        {NAV.map((p, i) => <mesh key={i} position={p} geometry={NAV_DOT} material={navMat} />)}
         {NOZZLES.map((p, i) => (
           <group key={i} position={p}>
             {/* glow disc on the bell face; plumes rooted RECESS inside it, unit tube +Y turned onto +Z and scaled to the bell */}
@@ -295,6 +315,11 @@ function Starship() {
       </group>
       <Needles nozzles={NOZZLES} />
       <Wakes />
+      {/* ship showcase rig: cool key raking the foreground wing from above-front, silver rim along the upper ridge */}
+      <spotLight ref={key} position={[6, 7, 6]} angle={0.42} penumbra={0.8} distance={22} decay={2} color="#eef3ff" target={keyAim} />
+      <spotLight ref={rim} position={[-5, 5.5, -4]} angle={0.5} penumbra={0.9} distance={20} decay={2} color="#d6deea" target={rimAim} />
+      <primitive object={keyAim} position={[1.6, 0.5, 1.2]} />
+      <primitive object={rimAim} position={[0.6, 1.4, 0.4]} />
       <pointLight ref={rear} position={[0, dims.y * 0.5, dims.z / 2 + 0.6]} color="#cfdcff" distance={12} decay={2} />
       <pointLight ref={under} position={[0, -0.2, 0]} color="#e4ebff" distance={6} decay={2} />
       {/* hover-light pool on the deck under the chassis */}
