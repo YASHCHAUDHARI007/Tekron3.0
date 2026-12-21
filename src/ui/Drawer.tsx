@@ -32,13 +32,13 @@ export default function DrawerHost() {
       <div className="flex h-full flex-col gap-6 p-7 sm:p-9">
         <div className="flex items-start justify-between gap-4">
           <h2 id="drawer-title" className="font-display text-4xl font-semibold tracking-[0.14em] text-paper">{shown}</h2>
-          <button type="button" className="hud-chip" aria-label="Close" onClick={() => ref.current?.close()}>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <p className="w-fit rounded-full border border-brass/60 px-3 py-1 text-sm text-brass">Coming soon</p>
+        <p className="w-fit border border-white/25 px-3 py-1 text-sm text-silver">Coming soon</p>
         <p className="text-lg leading-relaxed text-mute">{COPY[shown]}</p>
-        <button type="button" className="btn-ghost mt-auto self-start" onClick={() => ref.current?.close()}>Back to the lab</button>
+        <button type="button" className="btn mt-auto self-start" onClick={() => ref.current?.close()}>Back to the lab</button>
       </div>
     </dialog>
   )

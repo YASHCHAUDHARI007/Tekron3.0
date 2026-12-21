@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect } from 'react'
-import { hasSeen, skip } from './lab/cinematic'
-import Dock from './ui/Dock'
+import { skip } from './lab/cinematic'
+import Chitrangda from './ui/Chitrangda'
 import DrawerHost from './ui/Drawer'
-import Nodes from './ui/Nodes'
+import EraSelect from './ui/EraSelect'
 import Hud from './ui/Hud'
+import Nodes from './ui/Nodes'
 import Stage from './ui/Stage'
 import { useGame } from './store/useGame'
 
@@ -12,10 +13,7 @@ const Lab = lazy(() => import('./lab/Lab'))
 export default function App() {
   const phase = useGame((s) => s.phase)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const p = useGame.getState().phase
-      if (e.key === 'Escape' && (p === 'warp' || p === 'clock' || p === 'portal') && hasSeen()) skip()
-    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && useGame.getState().phase === 'warp') skip() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -28,9 +26,10 @@ export default function App() {
       </div>
       <div className="vignette pointer-events-none absolute inset-0" />
       <Nodes />
-      <Dock />
+      <EraSelect />
       <Stage />
       <DrawerHost />
+      <Chitrangda />
       <Hud />
     </main>
   )
