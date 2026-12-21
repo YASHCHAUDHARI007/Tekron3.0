@@ -53,11 +53,15 @@
 
 /* Solid keys: the one primary action in a group */
 :where(.btn-solid, .chit-send, .chip-act:first-child, .ev-winner) {
-  --face: #f1f4f8; --edge: #fff; color: #05060a;
-  &:where(button:not(:disabled)):is(:hover, :focus-visible) { --face: #fff; color: #000; }
+  --face: #f1f4f8; --edge: #fff;
+  &:where(button:not(:disabled)):is(:hover, :focus-visible) { --face: #fff; }
   &::after { background: linear-gradient(115deg, transparent 30%, rgba(0, 0, 0, 0.1) 50%, transparent 70%); }
   &::before { background: #05060a; }
 }
+
+/* Real specificity here: control rules such as .btn set a light text colour */
+.btn-solid, .chit-send, .chip-act:first-child, .ev-winner { color: #05060a; }
+.btn-solid:hover, .chit-send:hover:not(:disabled), .chip-act:first-child:hover { color: #000; }
 
 /* EVENTS: brighter edge, one slow chrome scan every 6 s */
 .launch { --edge: rgba(255, 255, 255, 0.55); }
