@@ -6,6 +6,7 @@
 - Frontend: Vite + React 19 + TypeScript. 3D via three, @react-three/fiber and drei (lazy chunk); GSAP for the cinematic timeline, Framer Motion for UI, Zustand, Tailwind v4.
 - Backend: Go stdlib `net/http` + SQLite (`modernc.org/sqlite`) in `server/`, kept for later. The current homepage has no sign-up or sign-in and does not call it. `src/lib/api.ts` / `demoApi.ts` are the unused client.
 - `make dev` (Go :8080 + Vite :5173), `make test` (go test + tsc), `make build`.
+- CI/CD: `.github/workflows/ci.yml` runs lint, build and go test on every push and PR, then deploys with the Vercel CLI (PR = preview, main = production at tekron.injoradev.in). Needs repo secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
 - The previous 2D RPG prototype is archived on branch `archive/rpg-prototype`.
 
 # Experience flow
