@@ -35,7 +35,8 @@ Visitors land in a dark, photoreal time lab. A stealth starship hovers on its la
 | **Hub** | The time lab: a starship idling on the pad with glowing engine bells, the black portal slowly turning, dust in the light. Six navigation plates (Competitions, Gallery, About, Sponsors, Contact, Hospitality) and the **EVENTS** launch control. |
 | **Era select** | The camera moves in and three destinations appear on a chronometer dial: **Arabian Nights (0850)**, **Retro 1900s (1920)** and **Dystopian (2199)**. |
 | **Warp** | An 8.4-second cinematic in one continuous chase shot: ignition, lift-off, breach through the portal, a glide down the warp tunnel, full acceleration, then a snap into the white exit portal. |
-| **Arabian Nights** (`/era/arabian-nights`) | The white clears over an open desert as your ship drops out of a portal in the sky and lands. Find the lamp, rub it, meet the genie, then fly his carpet to three palaces and register at their gates. |
+| **Arabian Nights** (`/era/arabian-nights`) | The white clears over an open desert as your ship drops out of a portal in the sky and lands. Find the lamp, rub it, meet the genie, then fly his carpet to three palaces and register at their gates. Coming back later puts you straight on the carpet. |
+| **Return** | **← Time Lab** plays the trip home: the ship takes off into a sky portal, comes out of the black portal and lands on its pad. |
 | **Retro**, **Dystopian** (`/era/retro`, `/era/dystopian`) | Placeholders with a way back to the lab. |
 
 Also on screen:
@@ -44,7 +45,8 @@ Also on screen:
 - **Animated favicon.** The browser tab icon is a small ticking clock that also shows the current time.
 - **Chitrangda**, the lab's assistant, sits bottom-right and answers questions about the fest.
 - **Sound** is synthesised live in the browser and is off by default. Toggle it at the top right.
-- **Skip.** Press **Esc** or the Skip button during the warp to jump straight to the era.
+- **Skip.** Press **Esc** or the Skip button during the warp to jump straight to the era, or during the trip home to jump to the lab.
+- **Replay the lamp ritual.** Use the chip in the Genie's drawer, or open `/era/arabian-nights?replay=1`.
 - **Footer:** "Made by humans of NST-SDC" and the starship model credit.
 
 ---
@@ -172,7 +174,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 
 ### State
 
-`src/store/useApp.ts` is a small Zustand store. `phase` moves through `hub` → `era` → `warp`; the era itself is a page (`/era/…`). Beside it are `era`, `chat`, `sound` and `loadError`.
+`src/store/useApp.ts` is a small Zustand store. `phase` moves through `hub` → `era` → `warp`; the era itself is a page (`/era/…`). `return` covers the trip home. Beside it are `era`, `chat`, `sound` and `loadError`.
 
 ### One canvas, no per-frame React
 
@@ -198,7 +200,14 @@ The lab lives in a single React Three Fiber `<Canvas>` in `src/lab/Lab.tsx`, loa
 
 Sound cues fire from the timeline. `skip()` jumps to the end and `reset()` returns to the lab; both silence audio. The white-out is a DOM layer (`#portal-whiteout`) above all UI. With `prefers-reduced-motion`, the whole cutscene becomes a short white crossfade.
 
+### The trip home
+
+`leave(from)` in `cinematic.ts` raises the white and navigates to `/` with `{ returnFromEra }` in the history state. `App.tsx` clears that state at once, so a refresh never replays it, and calls `land()`, which stages the ship in the portal, waits for drawn frames and plays the 4.5-second landing. In the desert the `Director` flies the take-off first. The other eras go straight to the white.
+
 ### The Arabian Nights desert
+
+A finished lamp ritual is remembered in localStorage (`tekron_era_intros_v1`) and on the signed-in account (`completedEraIntros`); logging in or registering merges the two.
+
 
 `src/scenes/ArabianNightsScene.tsx` is a lazy page with its own canvas. The lab's canvas stays mounted but stops drawing.
 
