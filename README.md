@@ -125,11 +125,14 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Lab.tsx            # the single Canvas, camera rig, lights, post-processing
 │   │   ├── Hangar.tsx         # time lab: PBR materials by mesh name, dust motes
 │   │   ├── Portal.tsx         # black portal: counter-rotating rings, event-horizon shader
+│   │   ├── Vtol.tsx           # belly jets and their light on the pad
+│   │   ├── portalClip.ts      # cuts the ship at a portal's face
 │   │   ├── Ship.tsx           # starship, plasma thrusters, needle sparks, lights
 │   │   ├── livery.ts          # hull paint shader (all liveries) and TEKRON markings
 │   │   ├── Tunnel.tsx         # warp corridor, streaks, star dome, white exit portal
 │   │   ├── rig.ts             # mutable animation state read every frame
 │   │   └── cinematic.ts       # GSAP master timeline for the warp
+│   ├── audio/travelAudio.ts   # the deep-space sound of the warp, synthesised
 │   ├── ui/                    # DOM overlays
 │   │   ├── Hud.tsx            # logo, skip, sound, footer
 │   │   ├── Lockup.tsx         # animated live-clock logo
@@ -151,7 +154,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   └── knowledge.ts       # knowledge base
 │   └── lib/
 │       ├── eras.ts            # era names, years, blurbs
-│       ├── sound.ts           # synthesised sound engine
+│       ├── sound.ts           # interface sounds
 │       ├── arabianAudio.ts    # the desert's theme, wind and effects
 │       ├── favicon.ts         # animated clock favicon
 │       └── api.ts, demoApi.ts # API client for the backend (not in use yet)
