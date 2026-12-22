@@ -89,7 +89,7 @@ export default function ArabianNightsScene() {
     }
   }, [])
   useEffect(() => { if (ready && owned && !known) completeIntro('arabian-nights') }, [ready, owned]) // once per visit
-  useEffect(() => { if (ready) reveal() }, [ready])
+  useEffect(() => { if (ready) reveal(0.55, 'power4.out') }, [ready])
 
   return (
     <main className="fixed inset-0 z-40 overflow-hidden bg-black" aria-label="Arabian Nights era">

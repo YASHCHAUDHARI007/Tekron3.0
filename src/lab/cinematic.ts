@@ -65,13 +65,13 @@ function handoff(era: EraId) {
 }
 
 export const isHolding = () => holding
-export function reveal(secs = 0.65) {
+export function reveal(secs = 0.65, ease = 'power2.out') {
   if (!holding) return
   holding = false
   gsap.killTweensOf(reveal)
   gsap.killTweensOf(dom.white)
   if (dom.white) delete dom.white.dataset.hold
-  gsap.to(dom.white, { autoAlpha: 0, duration: secs, ease: 'power2.out' })
+  gsap.to(dom.white, { autoAlpha: 0, duration: secs, ease })
 }
 
 // The way home, first half: white over the era page, then the lab's address. App calls land() once it is there.
