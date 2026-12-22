@@ -21,11 +21,12 @@ type State = {
   leaving: boolean // on the way home: the take-off plays, the HUD is gone
   welcome: boolean // greet a returning traveller once
   gate: PalaceId | null // palace whose gate is within range
+  aboard: boolean // the carpet is beside the parked starship: offer the flight home
   registered: PalaceId[]
   set: (p: Partial<State>) => void
 }
 
-const START = { ready: false, stage: 'arrival' as Stage, rub: 0, speaking: false, docked: false, open: false, leaving: false, welcome: false, gate: null }
+const START = { ready: false, stage: 'arrival' as Stage, rub: 0, speaking: false, docked: false, open: false, leaving: false, welcome: false, gate: null, aboard: false }
 
 export const useArabian = create<State>()((set) => ({ ...START, registered: [], set }))
 export const resetArabian = () => useArabian.setState(START) // registrations last for the visit

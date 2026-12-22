@@ -221,9 +221,22 @@ function Gate({ e }: { e: ArabianEvent }) {
   )
 }
 
+// Beside the parked starship: the same way home as the button at the top left.
+function Departure() {
+  return (
+    <motion.section className="ar-panel ar-gate" aria-label="Starship" {...rise}>
+      <p className="ar-badge ar-standby">Tekron Starfighter // Engines on standby</p>
+      <button type="button" className="btn btn-solid ar-register" onMouseDown={(ev) => ev.preventDefault()} onClick={() => actions.depart()}>
+        Return to Time Lab <kbd className="ar-key ar-fine" aria-hidden>E</kbd>
+      </button>
+    </motion.section>
+  )
+}
+
 // Lower centre of the flight: the gate banner, with the one-time confirmation above it.
 function GateStack() {
   const gate = useArabian((s) => s.gate)
+  const aboard = useArabian((s) => s.aboard && !s.leaving)
   const count = useArabian((s) => s.registered.length)
   const seen = useRef(count)
   const [toast, setToast] = useState(false)
@@ -245,7 +258,7 @@ function GateStack() {
       <div role="status">
         <AnimatePresence>{toast && <motion.p className="ar-toast" {...rise}>Event slot marked. Full registration opens soon.</motion.p>}</AnimatePresence>
       </div>
-      <AnimatePresence mode="wait">{e && <Gate key={e.id} e={e} />}</AnimatePresence>
+      <AnimatePresence mode="wait">{e ? <Gate key={e.id} e={e} /> : aboard && <Departure key="ship" />}</AnimatePresence>
     </div>
   )
 }
@@ -271,7 +284,7 @@ function Welcome() {
 export default function ArabianHud() {
   const stage = useArabian((s) => s.stage)
   const speaking = useArabian((s) => s.speaking)
-  const gate = useArabian((s) => s.gate)
+  const banner = useArabian((s) => !!s.gate || s.aboard)
   const leaving = useArabian((s) => s.leaving)
   // a plain click plays the take-off; a new-tab click is still a link
   const home = (e: MouseEvent) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); actions.depart() } }
@@ -300,7 +313,7 @@ export default function ArabianHud() {
       {stage === 'flight' && (
         <>
           <Compass />
-          <Controls gate={!!gate} />
+          <Controls gate={banner} />
           <GateStack />
           <Welcome />
         </>

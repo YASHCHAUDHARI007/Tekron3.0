@@ -84,6 +84,7 @@
 .ar-palace { font-size: 0.9rem; color: var(--gold-hi); }
 .ar-badge { padding: 4px 10px; font: 600 11px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; color: #f1ece2; background: rgba(216, 177, 106, 0.16);
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.ar-standby { width: fit-content; margin-inline: auto; }
 .ar-event { margin: 8px 0 2px; font: 800 2rem/1 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
 .ar-kind { font-size: 0.85rem; color: #b9bfca; }
 .ar-summary { margin-top: 8px; font-size: 0.95rem; line-height: 1.5; color: #e9e4da; }
