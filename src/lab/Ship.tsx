@@ -278,7 +278,7 @@ function Starship({ desert = false }: { desert?: boolean }) {
     const alive = 1 - rig.settle
     const inertia = (Math.sin(t * 1.3) * 0.05 + Math.sin(t * 3.1) * 0.015 * rig.lift) * alive
     const w = rig.warp // in the wormhole: piloted drift through the currents, banking into the curve
-    o.position.set(w * (Math.sin(t * 0.53) * 0.3 + Math.sin(t * 1.21) * 0.08), (desert ? 0 : HOVER) + rig.lift + inertia * (0.4 + idle) + w * Math.sin(t * 0.71 + 1) * 0.18, rig.shipZ)
+    o.position.set(rig.shipX + w * (Math.sin(t * 0.53) * 0.3 + Math.sin(t * 1.21) * 0.08), (desert ? 0 : HOVER) + rig.lift + inertia * (0.4 + idle) + w * Math.sin(t * 0.71 + 1) * 0.18, rig.shipZ)
     o.rotation.set(
       rig.pitch + Math.sin(t * 0.9) * 0.012 * alive + w * Math.sin(t * 0.45) * 0.03,
       rig.yaw + w * rig.roll * -0.12, // nose tucks slightly into the turn

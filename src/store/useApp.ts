@@ -4,7 +4,8 @@ import type { EraId } from '../lib/eras'
 import { LIVERY_KEY, savedLivery, type LiveryId } from '../config/shipLiveries'
 
 // hub -> era (era select) -> warp (the cutscene, which ends on the era's own page and puts the lab back to hub)
-export type Phase = 'hub' | 'era' | 'warp'
+// return: on the way home from an era, from the era's take-off until the ship is back on its pad
+export type Phase = 'hub' | 'era' | 'warp' | 'return'
 export type ChatMode = 'chat' | 'login' | 'register'
 
 type State = {

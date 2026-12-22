@@ -271,7 +271,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .chit-form input:focus { outline: none; border-color: rgba(255, 255, 255, 0.6); }
 .chit-send { min-height: 44px; padding: 0 18px; font: 700 13px/1 var(--font-display); letter-spacing: 0.24em; cursor: pointer; }
 .chit-send:disabled { opacity: 0.45; cursor: default; }
-.chit-wrap { transition: opacity 0.3s ease, transform 0.3s var(--ease); }
+.chit-wrap { transition: opacity 0.35s ease, transform 0.3s var(--ease); }
+@starting-style { .chit-wrap { opacity: 0; } }
 .chit-wrap[data-hidden] { opacity: 0; transform: scale(0.9); pointer-events: none; }
 
 /* Narrow screens: console docks to the bottom, she stands above it with a soft fade at the waist. */

@@ -2,7 +2,8 @@ import gsap from 'gsap'
 import { ERAS, ERA_ORDER, type EraId } from '../lib/eras'
 import { sfx } from '../lib/sound'
 import { useApp } from '../store/useApp'
-import { HOVER, reducedMotion, resetRig, rig } from './rig'
+import type { EraIntro } from '../services/authService'
+import { HOVER, parkRig, reducedMotion, resetRig, rig } from './rig'
 
 // portal centre is y = 6 (PORTAL_POS in Portal.tsx; not imported, that would pull the 3D chunk into the main bundle)
 const HOVER_TO_PORTAL = 6 - HOVER - 0.9 // the hull's centre sits ~0.9 above its base
@@ -10,12 +11,18 @@ const HOVER_TO_PORTAL = 6 - HOVER - 0.9 // the hull's centre sits ~0.9 above its
 // DOM overlays the timeline drives; Arrival registers them.
 export const dom: Record<'white' | 'flash', HTMLElement | null> = { white: null, flash: null }
 // The router's navigate, registered by App.
-export const route: { go: (path: string) => void } = { go: () => {} }
+export type HomeState = { returnFromEra: EraIntro; skipped?: boolean }
+export const route: { go: (path: string, state?: HomeState) => void } = { go: () => {} }
 
 let tl: gsap.core.Timeline | null = null
-let holding = false // the white is up, waiting for the era page to draw
+let holding = false // the white is up, waiting for the next page to draw
+let waiting: (() => void) | null = null // ticker callback while the lab gets its first frames out
 
 function resetDom() {
+  gsap.killTweensOf([dom.white, dom.flash])
+  gsap.killTweensOf(reveal)
+  if (waiting) gsap.ticker.remove(waiting)
+  waiting = null
   gsap.set([dom.white, dom.flash], { clearProps: 'all' })
   gsap.set([dom.white, dom.flash], { autoAlpha: 0 })
   holding = false
@@ -58,12 +65,86 @@ function handoff(era: EraId) {
 }
 
 export const isHolding = () => holding
-export function reveal() {
+export function reveal(secs = 0.65) {
   if (!holding) return
   holding = false
   gsap.killTweensOf(reveal)
+  gsap.killTweensOf(dom.white)
   if (dom.white) delete dom.white.dataset.hold
-  gsap.to(dom.white, { autoAlpha: 0, duration: 0.65, ease: 'power2.out' })
+  gsap.to(dom.white, { autoAlpha: 0, duration: secs, ease: 'power2.out' })
+}
+
+// The way home, first half: white over the era page, then the lab's address. App calls land() once it is there.
+export function leave(from: EraIntro, secs = 0.3, skipped = false) {
+  if (holding) return
+  holding = true
+  useApp.getState().set({ phase: 'return', chat: false, profile: false })
+  gsap.to(dom.white, {
+    autoAlpha: 1, duration: secs, ease: 'power3.in', overwrite: true,
+    onComplete: () => {
+      if (dom.white) dom.white.dataset.hold = ''
+      route.go('/', { returnFromEra: from, skipped })
+    },
+  })
+}
+
+// Second half, staged behind the white: the ship comes back out of the black portal, turns and settles on its pad.
+export function land(skipped = false) {
+  tl?.kill()
+  tl = null
+  gsap.killTweensOf(rig)
+  resetRig()
+  const plain = skipped || reducedMotion()
+  if (!plain) Object.assign(rig, { portal: 1, shipZ: -31.5, lift: HOVER_TO_PORTAL, yaw: -Math.PI, throttle: 1.7, dim: 0.35, dock: 1, fov: 34 })
+  const since = gsap.ticker.time
+  let frames = 0
+  waiting = () => {
+    if (gsap.ticker.time - since > 20) return reset() // the lab never came up: hand over to the normal loader
+    if (!useApp.getState().ready || ++frames < 10) return // about 0.15 s of drawn frames
+    gsap.ticker.remove(waiting!)
+    waiting = null
+    if (plain) { useApp.getState().set({ phase: 'hub' }); reveal() } else touchdown()
+  }
+  gsap.ticker.add(waiting)
+}
+
+function touchdown() {
+  const t = (tl = gsap.timeline())
+  if (import.meta.env.DEV) Object.assign(window, { __tl: t })
+  reveal(0.45)
+  sfx.whoosh(2.4)
+
+  // out through the horizon and down the hangar in one long glide (0.3 – 3.5)
+  t.to(rig, { shipZ: 0, duration: 3.3, ease: 'sine.inOut' }, 0.2)
+  t.to(rig, { wave: 1, duration: 1.5, ease: 'power1.out' }, 0.5)
+  t.to(rig, { shake: 0.2, duration: 0.5, ease: 'power2.in' }, 0.4)
+  t.to(rig, { shake: 0, duration: 1.2, ease: 'power2.out' }, 0.9)
+  t.to(rig, { lift: 1.1, duration: 2.1, ease: 'sine.inOut' }, 1.3)
+
+  // the turn: leans in, swings wide, comes out on the idle heading (1.6 – 3.7)
+  t.to(rig, { yaw: -0.55, duration: 2.1, ease: 'power2.inOut' }, 1.6)
+  t.to(rig, { bank: 0.3, shipX: 1.3, duration: 1.0, ease: 'sine.inOut' }, 1.6)
+  t.to(rig, { bank: 0, shipX: 0, duration: 1.2, ease: 'sine.inOut' }, 2.6)
+  t.to(rig, { throttle: 0.9, duration: 1.0, ease: 'power2.out' }, 1.3)
+  t.to(rig, { pitch: 0.12, duration: 0.7, ease: 'sine.inOut' }, 2.0) // nose up, jets braking
+  t.to(rig, { throttle: 1.35, puff: 0.35, duration: 0.5, ease: 'sine.inOut' }, 2.4)
+  t.to(rig, { pitch: 0, puff: 0, duration: 0.9, ease: 'sine.inOut' }, 2.9)
+
+  // down: the legs take the weight, give a little, and come back to rest (3.4 – 4.5)
+  t.to(rig, { lift: -0.16, duration: 0.65, ease: 'power1.in' }, 3.4)
+  t.to(rig, { lift: 0.05, duration: 0.22, ease: 'sine.inOut' }, 4.05)
+  t.to(rig, { lift: 0, duration: 0.24, ease: 'sine.inOut' }, 4.27)
+  t.to(rig, { throttle: 0.15, duration: 0.9, ease: 'power2.out' }, 3.5)
+  t.to(rig, { portal: 0, dim: 0, duration: 1.2, ease: 'power2.inOut' }, 3.3)
+  t.to(rig, { dock: 0, fov: 40, duration: 1.7, ease: 'power2.inOut' }, 2.8)
+  t.call(() => useApp.getState().set({ phase: 'hub' }), [], 4.2)
+}
+
+// The lab came up some other way (Back, a module page): nothing to play, just make sure it is at rest.
+export function settleLab() {
+  parkRig()
+  if (useApp.getState().phase === 'return') useApp.getState().set({ phase: 'hub' })
+  reveal()
 }
 
 export function play(era: EraId) {

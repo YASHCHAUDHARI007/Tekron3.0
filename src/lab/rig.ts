@@ -15,6 +15,7 @@ const IDLE = {
   pitch: 0,
   bank: 0,
   lift: 0, // hover height above the pad
+  shipX: 0, // sideways swing of the landing turn
   shipZ: 0, // travel down the runway toward the portal
   throttle: 0.15, // thruster flame: 0.15 idle pilot glow, ~1 lift-off, 1.8-2.5 full burn
   puff: 0, // brake shock-puff at the nozzles 0..1
@@ -26,9 +27,13 @@ const IDLE = {
   ring: 0, // snap-brake shockwave 0..1
   exit: 0, // white exit portal 0 far/closed .. 1 filling the frame
   settle: 0, // 1 = landed on the ground: no hover wobble, engines cold (desert landing only)
+  dock: 0, // 1 = the low camera that watches the ship come home
+  wave: 0, // light ring thrown off the portal rim as the ship comes through 0..1
   era: 0,
 }
 export const rig = { ...IDLE }
 export const resetRig = () => Object.assign(rig, IDLE)
+// The ship back on its pad after an era borrowed the rig; the lab camera's own zoom is left to whoever is tweening it.
+export const parkRig = () => { const { zoom, fov } = rig; Object.assign(rig, IDLE, { zoom, fov }) }
 export const HOVER = 1.15 // ship rest height above the deck at idle
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches

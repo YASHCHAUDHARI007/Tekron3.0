@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { reveal, route, skip } from './lab/cinematic'
+import { isHolding, land, reset, route, settleLab, skip, type HomeState } from './lab/cinematic'
 import Chitrangda from './chitrangda/Chitrangda'
 import EraSelect from './ui/EraSelect'
 import Hud from './ui/Hud'
@@ -23,23 +23,35 @@ const EraPlaceholder = lazy(() => import('./scenes/EraPlaceholder'))
 
 export default function App() {
   const ready = useApp((s) => s.ready)
-  const { pathname } = useLocation()
+  const returning = useApp((s) => s.phase === 'return')
+  const { pathname, state } = useLocation()
   const home = pathname === '/'
   const navigate = useNavigate()
-  useEffect(() => { route.go = (path) => void navigate(path) }, [navigate])
+  useEffect(() => { route.go = (path, state) => void navigate(path, { state }) }, [navigate])
   // The emblem preloader covers the lab until it is drawing: at startup, or later if a visitor who landed on a
-  // module page heads to the lab before it finished loading. Module pages themselves never wait for the lab.
+  // module page heads to the lab before it finished loading. Module pages themselves never wait for the lab. Coming home from an
+  // era has its own cover: the white.
   const [preload, setPreload] = useState(home)
-  if (home && !ready && !preload) setPreload(true)
+  if (home && !ready && !preload && !returning) setPreload(true)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && useApp.getState().phase === 'warp') skip() }
+    const onKey = (e: KeyboardEvent) => {
+      const { phase } = useApp.getState()
+      if (e.key === 'Escape' && (phase === 'warp' || (phase === 'return' && location.pathname === '/'))) skip()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   useEffect(() => {
-    if (!home) return
+    if (!home) {
+      if (useApp.getState().phase === 'return' && !isHolding()) reset() // Back pressed halfway through the landing
+      return
+    }
     document.title = 'Tekron 3.0 — A Journey Through Time'
-    reveal() // Back pressed while the era page was still loading under the white
+    const from = state as HomeState | null
+    if (from?.returnFromEra) navigate('/', { replace: true, state: null }) // so a refresh never replays it
+    if (from?.returnFromEra && isHolding()) land(from.skipped)
+    else settleLab()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on arriving at or leaving the lab, with the state it came with
   }, [home])
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">

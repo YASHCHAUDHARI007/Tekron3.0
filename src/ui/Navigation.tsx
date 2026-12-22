@@ -28,7 +28,7 @@ export default function Navigation() {
   const chat = useApp((s) => s.chat) // Chitrangda stands where the right rail is
   const rail = 'rail pointer-events-auto absolute flex flex-col max-sm:gap-2'
   return (
-    <nav aria-label="Time Lab modules" data-chat={chat || undefined} inert={!visible} className="pointer-events-none fixed inset-0 z-20 transition-opacity duration-500" style={{ opacity: visible ? 1 : 0 }}>
+    <nav aria-label="Time Lab modules" data-chat={chat || undefined} inert={!visible} className="pointer-events-none fixed inset-0 z-20 transition-opacity duration-[350ms]" style={{ opacity: visible ? 1 : 0 }}>
       <ul className={`${rail} rail-l`}>
         {LEFT.map((m) => <Plate key={m.path} m={m} side="l" />)}
       </ul>

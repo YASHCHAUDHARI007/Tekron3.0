@@ -2,11 +2,11 @@ import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { Suspense, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useApp } from '../store/useApp'
 import Hangar from './Hangar'
-import Portal from './Portal'
+import Portal, { PORTAL_POS } from './Portal'
 import { HOVER, rig } from './rig'
 import Ship, { ModelBoundary } from './Ship'
 import Tunnel from './Tunnel'
@@ -44,6 +44,12 @@ function CameraRig() {
     a.set(rig.camX + Math.sin(t * 0.7) * 0.35, sy + 1.25 + rig.camY + Math.max(rig.push, 0) * 2.0, rig.shipZ + back * (portrait ? 1.35 : 1))
     v.lerp(a, rig.chase)
     look.lerp(b.set(0, sy + 0.55 + Math.max(rig.push, 0) * 2.6, rig.shipZ - 14), rig.chase) // push: look over the hull at the exit
+    // homecoming: low beside the pad, eyes between the portal and the ship, easing into the hub view as it lands
+    if (rig.dock > 0) {
+      v.lerp(portrait ? a.set(1.6, 1.0, 20) : a.set(4.8, 1.2, 13.5), rig.dock)
+      a.set(rig.shipX, sy + 0.7, rig.shipZ).lerp(b.set(0, 5.2, -28), 0.4)
+      look.lerp(a, rig.dock)
+    }
     // rumble: summed sines, not random, so it reads as a vibration rather than noise
     const sh = rig.shake * 0.12
     v.x += (Math.sin(t * 37) + Math.sin(t * 23.1)) * sh
@@ -87,6 +93,29 @@ function Lights() {
       <pointLight ref={portal} position={[0, 6, -27]} distance={45} decay={2} color="#e6ecff" />
     </>
   )
+}
+
+// The ripple of light a ship throws off the portal's rim on its way through.
+function RimWave() {
+  const mesh = useRef<THREE.Mesh>(null)
+  const mat = useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+uniform float uK; varying vec2 vP;
+void main(){
+  float r = length(vP), d = r - mix(0.26, 0.96, uK);
+  float edge = smoothstep(0.02, 0.0, abs(d)), tail = smoothstep(-0.2, 0.0, d) * step(d, 0.0);
+  float k = (edge * 5.0 + tail * tail * 1.1) * (1.0 - uK);
+  gl_FragColor = vec4(vec3(0.9, 0.94, 1.0) * k, 1.0);
+}`,
+  }), [])
+  useEffect(() => () => mat.dispose(), [mat])
+  useFrame(() => {
+    mesh.current!.visible = rig.wave > 0.001 && rig.wave < 0.999
+    mat.uniforms.uK.value = rig.wave
+  })
+  return <mesh ref={mesh} material={mat} position={[PORTAL_POS[0], PORTAL_POS[1], PORTAL_POS[2] + 0.9]} scale={26}><planeGeometry /></mesh>
 }
 
 function Post() {
@@ -138,6 +167,7 @@ export default function Lab({ frameloop }: { frameloop: 'always' | 'never' }) {
         </Environment>
         <ModelBoundary name="lab_chamber.glb"><Hangar /></ModelBoundary>
         <ModelBoundary name="black_portal.glb"><Portal /></ModelBoundary>
+        <RimWave />
         <Ship />
         <Tunnel />
         <Ready />
