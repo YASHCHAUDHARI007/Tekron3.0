@@ -60,7 +60,7 @@ Also on screen:
 | Animation | GSAP (cinematic master timeline), Framer Motion (UI) |
 | State | Zustand |
 | Styling | Tailwind CSS v4 with design tokens in `src/index.css` |
-| Audio | Web Audio API, synthesised (no audio files) |
+| Audio | Web Audio API, synthesised, except the desert's theme (`public/audio/arabian-theme.mp3`) |
 | Backend (not in use yet) | Go `net/http` and SQLite (`modernc.org/sqlite`) |
 | Hosting | Vercel, deployed by GitHub Actions |
 | Asset pipeline | Blender (Python scripts), gltf-transform (meshopt and WebP compression) |
@@ -152,7 +152,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   └── lib/
 │       ├── eras.ts            # era names, years, blurbs
 │       ├── sound.ts           # synthesised sound engine
-│       ├── arabianAudio.ts    # the desert's score and effects, also synthesised
+│       ├── arabianAudio.ts    # the desert's theme, wind and effects
 │       ├── favicon.ts         # animated clock favicon
 │       └── api.ts, demoApi.ts # API client for the backend (not in use yet)
 ├── assets/                    # source art, not served

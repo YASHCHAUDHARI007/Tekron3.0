@@ -24,7 +24,7 @@
 - Esc or the Skip button jumps to the era page. `prefers-reduced-motion` replaces the cutscene with a short white crossfade.
 - Era years: Arabian Nights 0850, Retro 1900s 1920, Dystopian 2199 (from 2027). `lib/eras.ts`. Retro and Dystopian are placeholders (`src/scenes/EraPlaceholder.tsx`).
 - `src/lib/favicon.ts`: canvas favicon on a CPU-backed 64 px canvas (a GPU canvas makes `toDataURL` a ~19 ms readback), swapped into one `#dynamic-favicon` link on every display frame (requestAnimationFrame) (4 fps in a background tab, once a minute with reduced motion). Full-bleed disc, bold triangle on the clock pivot with live hands, a hull-tinted comet on the rim, a counter-orbiting inner arc, four cardinal notches lit by the comet, a chrome glint. `setFaviconState({ hull, loading, warp, speaking })`: `main.tsx` feeds hull and warp from the store (warp to arrival flashes white), `Preloader` sets loading, Chitrangda sets speaking. `public/favicon.svg` (and the 16/32 PNGs and .ico made from it with rsvg-convert) match the same geometry for first paint.
-- `lib/sound.ts`: synthesised Web Audio only, off by default (toggle top right).
+- `lib/sound.ts` (the lab): synthesised Web Audio only, off by default (toggle top right).
 
 # Arabian Nights (`src/scenes/ArabianNightsScene.tsx`, `src/scenes/arabian/`)
 - Lazy page with its own Canvas; the lab's is `frameloop="never"` meanwhile. `EraSelect` starts the downloads (`preload.ts`) when the picker opens. `Start` waits for the terrain worker, models and textures, draws warm-up frames with everything visible (`tale.warm`), then calls `reveal()`.
@@ -35,7 +35,7 @@
 - Materials are matched by GLB material name in `materials.ts` and patched through `desertMaterial` (sun visibility, bounce, haze). GLBs are quantised: geometry moved by a vertex shader must go through `metric(mesh, root)` first. COLOR_0 is baked occlusion, except on palms (R occlusion, G sway) and `genie_skin` (only R).
 - Shadows: `shadowMap.autoUpdate` is off. Tight live box for the story, one wide still when `mount` starts; the carpet's shadow is analytic in the sand shader.
 - Small props are culled by region (`REACH` in Desert.tsx). Fine to add more, but keep the frame under about 2 M triangles.
-- `src/lib/arabianAudio.ts` is synthesised and follows `useApp.sound`. The genie (`Genie.tsx`, `src/services/genieService.ts`, `src/data/genieKnowledge.ts`) replaces Chitrangda's launcher on this route only.
+- `src/lib/arabianAudio.ts` follows `useApp.sound`: the theme loops (`public/audio/arabian-theme.mp3`, cut from `assets/audio/arabian_theme.mp3` at 0:50 to 3:11.5), wind and one-shots are synthesised. The genie (`Genie.tsx`, `src/services/genieService.ts`, `src/data/genieKnowledge.ts`) replaces Chitrangda's launcher on this route only.
 - Gate registrations live in memory only. Dev globals: `__ar` (R3F state), `__ars` (store), `__arf` (flight; write x, y, z, yaw to move the carpet).
 - Models: `scripts/blender/arabian/*.py` (`kit.py` helpers, `textures.py` tiling sets). Same optimise flags as below plus `--prune false` (it keeps the `fire_*`, `gate_anchor` and lantern empties).
 
