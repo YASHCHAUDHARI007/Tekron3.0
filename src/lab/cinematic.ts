@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 import { ERAS, ERA_ORDER, type EraId } from '../lib/eras'
-import { sfx } from '../lib/sound'
+import { travelAudio } from '../audio/travelAudio'
 import { useApp } from '../store/useApp'
 import type { EraIntro } from '../services/authService'
 import { HOVER, parkRig, reducedMotion, resetRig, rig } from './rig'
@@ -37,8 +37,7 @@ export function reset() {
   tl?.kill()
   tl = null
   gsap.killTweensOf(rig)
-  sfx.humOff()
-  sfx.stopAll()
+  travelAudio.cut()
   resetDom()
   resetRig()
   useApp.getState().set({ phase: 'hub', era: null })
@@ -46,7 +45,7 @@ export function reset() {
 
 export function skip() {
   tl?.progress(1)
-  sfx.stopAll() // jumping the playhead fires every cue at once
+  travelAudio.cut() // jumping the playhead fires every cue at once
 }
 
 // Hands over to the era's page under solid white. The white stays up through the route change until the page calls
@@ -58,7 +57,6 @@ function handoff(era: EraId) {
   route.go(ERAS[era].path)
   gsap.delayedCall(25, reveal) // never leave a visitor on white if the page fails to load
   // the lab is off screen from here: put it back to rest so returning is clean
-  sfx.humOff()
   gsap.killTweensOf(rig)
   resetRig()
   useApp.getState().set({ phase: 'hub', era: null })
@@ -95,7 +93,7 @@ export function land(skipped = false) {
   gsap.killTweensOf(rig)
   resetRig()
   const plain = skipped || reducedMotion()
-  if (!plain) Object.assign(rig, { portal: 1, shipZ: -31.5, lift: HOVER_TO_PORTAL, yaw: -Math.PI, throttle: 1.7, dim: 0.35, dock: 1, fov: 34 })
+  if (!plain) Object.assign(rig, { portal: 1, shipZ: -40, lift: HOVER_TO_PORTAL, yaw: -Math.PI, throttle: 1.7, dim: 0.35, dock: 1, fov: 34 })
   const since = gsap.ticker.time
   let frames = 0
   waiting = () => {
@@ -111,8 +109,14 @@ export function land(skipped = false) {
 function touchdown() {
   const t = (tl = gsap.timeline())
   if (import.meta.env.DEV) Object.assign(window, { __tl: t })
-  reveal(0.45)
-  sfx.whoosh(2.4)
+  // the white closes in on the glowing portal: over a dark hangar a plain fade would pass through flat grey
+  holding = false
+  gsap.killTweensOf([reveal, dom.white])
+  if (dom.white) delete dom.white.dataset.hold
+  const mask = 'radial-gradient(circle at 50% 46%, #000 calc(var(--iris) - 14vmax), transparent var(--iris))'
+  gsap.fromTo(dom.white, { '--iris': '88vmax', maskImage: mask, webkitMaskImage: mask }, {
+    '--iris': '0vmax', duration: 0.6, ease: 'power2.inOut', onComplete: () => { gsap.set(dom.white, { clearProps: 'all' }); gsap.set(dom.white, { autoAlpha: 0 }) },
+  })
 
   // out through the horizon and down the hangar in one long glide (0.3 – 3.5)
   t.to(rig, { shipZ: 0, duration: 3.3, ease: 'sine.inOut' }, 0.2)
@@ -128,13 +132,15 @@ function touchdown() {
   t.to(rig, { throttle: 0.9, duration: 1.0, ease: 'power2.out' }, 1.3)
   t.to(rig, { pitch: 0.12, duration: 0.7, ease: 'sine.inOut' }, 2.0) // nose up, jets braking
   t.to(rig, { throttle: 1.35, puff: 0.35, duration: 0.5, ease: 'sine.inOut' }, 2.4)
+  t.to(rig, { vtol: 0.9, duration: 0.8, ease: 'sine.inOut' }, 2.5) // the belly jets take the weight over the pad
   t.to(rig, { pitch: 0, puff: 0, duration: 0.9, ease: 'sine.inOut' }, 2.9)
 
   // down: the legs take the weight, give a little, and come back to rest (3.4 – 4.5)
   t.to(rig, { lift: -0.16, duration: 0.65, ease: 'power1.in' }, 3.4)
   t.to(rig, { lift: 0.05, duration: 0.22, ease: 'sine.inOut' }, 4.05)
   t.to(rig, { lift: 0, duration: 0.24, ease: 'sine.inOut' }, 4.27)
-  t.to(rig, { throttle: 0.15, duration: 0.9, ease: 'power2.out' }, 3.5)
+  t.to(rig, { throttle: 0.15, duration: 0.9, ease: 'power2.out' }, 3.0)
+  t.to(rig, { vtol: 0, duration: 0.4, ease: 'sine.inOut' }, 3.95) // cut as the legs touch
   t.to(rig, { portal: 0, dim: 0, duration: 1.2, ease: 'power2.inOut' }, 3.3)
   t.to(rig, { dock: 0, fov: 40, duration: 1.7, ease: 'power2.inOut' }, 2.8)
   t.call(() => useApp.getState().set({ phase: 'hub' }), [], 4.2)
@@ -152,7 +158,6 @@ export function play(era: EraId) {
   resetDom()
   rig.era = ERA_ORDER.indexOf(era)
   useApp.getState().set({ era, phase: 'warp', chat: false })
-  sfx.humOn(0.5)
   const t = (tl = gsap.timeline())
   if (import.meta.env.DEV) Object.assign(window, { __tl: t })
 
@@ -162,12 +167,12 @@ export function play(era: EraId) {
     t.call(handoff, [era], 1.1)
     return
   }
-  sfx.whoosh(2.6)
 
   // Beat 1 · ignition and portal awakening (0 – 2.5)
   t.to(rig, { dim: 1, duration: 1.2, ease: 'power2.inOut' }, 0)
   t.to(rig, { shake: 0.22, duration: 1.4, ease: 'power1.in' }, 0)
-  t.to(rig, { throttle: 1.05, duration: 1.0, ease: 'power2.in' }, 0.2)
+  t.to(rig, { throttle: 0.45, duration: 1.0, ease: 'power2.in' }, 0.2) // the rear engines only prime while the belly jets lift
+  t.to(rig, { vtol: 1, duration: 0.7, ease: 'power1.out' }, 0.25)
   t.to(rig, { lift: 1.8, duration: 2.0, ease: 'power2.out' }, 0.45)
   t.to(rig, { pitch: 0.08, duration: 1.2, ease: 'sine.inOut' }, 0.6)
   t.to(rig, { yaw: 0, duration: 1.8, ease: 'power2.inOut' }, 0.3)
@@ -176,6 +181,7 @@ export function play(era: EraId) {
 
   // Beat 2 · full burn down the centreline and through the aperture (2.5 – 4.0)
   t.to(rig, { pitch: 0, duration: 0.4, ease: 'power2.out' }, 2.5)
+  t.to(rig, { vtol: 0, duration: 0.6, ease: 'sine.inOut' }, 2.5)
   t.to(rig, { throttle: 2.1, shake: 0.38, duration: 0.4, ease: 'power2.in' }, 2.5)
   t.to(rig, { lift: HOVER_TO_PORTAL, duration: 1.3, ease: 'sine.inOut' }, 2.5) // rise to the portal's centre line
   t.to(rig, { shipZ: -35, duration: 1.42, ease: 'power3.in' }, 2.55)
@@ -187,19 +193,15 @@ export function play(era: EraId) {
   t.to(dom.flash, { autoAlpha: 0, scale: 3.4, duration: 0.6, ease: 'power2.out' }, 4.0)
 
   // 1 · cosmic entry and glide (4.0 – 5.5): the exit portal already gleams at the vanishing point
-  t.call(() => sfx.glide(1.6), [], 4.0)
   t.to(rig, { fov: 50, duration: 0.9, ease: 'power2.out' }, 4.0)
   t.to(rig, { throttle: 1.8, shake: 0.12, camX: 1.6, camY: -0.45, duration: 1.5, ease: 'sine.inOut' }, 4.0)
 
   // 2 · continuous hyper-acceleration and stretch (5.5 – 7.9); the portal swells as it rushes in
-  t.call(() => sfx.surge(2.4), [], 5.5)
   t.to(rig, { speed: 1, duration: 2.4, ease: 'expo.in' }, 5.5)
   t.to(rig, { throttle: 2.5, fov: 98, stretch: 3.3, pinch: 0.74, jitter: 1, shake: 0.45, camX: 1.0, camY: -0.35, push: 0.15, duration: 2.4, ease: 'power2.in' }, 5.5)
   t.to(rig, { exit: 0.82, duration: 2.4, ease: 'power3.in' }, 5.5)
-  t.call(() => sfx.chord(0.9), [], 7.3)
 
   // 3 · peak snap at the threshold and straight in (7.9 – 8.18): no stop, no wait
-  t.call(() => sfx.impact(), [], 7.9)
   t.set(rig, { jitter: 0 }, 7.9)
   t.to(rig, { stretch: 0.94, pinch: 1.04, duration: 0.1, ease: 'power4.out' }, 7.9)
   t.to(rig, { stretch: 1, pinch: 1, duration: 0.18, ease: 'power2.out' }, 8.0)

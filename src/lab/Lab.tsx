@@ -4,6 +4,7 @@ import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postp
 import { ToneMappingMode } from 'postprocessing'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { travelAudio } from '../audio/travelAudio'
 import { useApp } from '../store/useApp'
 import Hangar from './Hangar'
 import Portal, { PORTAL_POS } from './Portal'
@@ -61,6 +62,15 @@ function CameraRig() {
       cam.fov = rig.fov
       cam.updateProjectionMatrix()
     }
+  })
+  return null
+}
+
+// The voyage's sound swells as the ship nears the black portal and lasts until the era takes over. Nothing on the way home.
+function Sound() {
+  useFrame(() => {
+    const near = rig.dock > 0 ? 0 : Math.min(1, Math.max(0, (-rig.shipZ - 8) / 24))
+    travelAudio.frame(Math.max(rig.warp, near), rig.speed, rig.exit)
   })
   return null
 }
@@ -148,6 +158,7 @@ export default function Lab({ frameloop }: { frameloop: 'always' | 'never' }) {
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       onCreated={(st) => {
         st.gl.toneMappingExposure = 1.1
+        st.gl.localClippingEnabled = true // the ship is cut at the portal's face (portalClip.ts)
         if (import.meta.env.DEV) Object.assign(window, { __r3f: st })
       }}
     >
@@ -173,6 +184,7 @@ export default function Lab({ frameloop }: { frameloop: 'always' | 'never' }) {
         <Ready />
       </Suspense>
       <CameraRig />
+      <Sound />
       <Post />
     </Canvas>
   )
