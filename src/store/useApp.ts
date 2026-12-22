@@ -3,8 +3,8 @@ import { sfx } from '../lib/sound'
 import type { EraId } from '../lib/eras'
 import { LIVERY_KEY, savedLivery, type LiveryId } from '../config/shipLiveries'
 
-// hub -> era (era select) -> warp (the five-beat cutscene) -> arrival
-export type Phase = 'hub' | 'era' | 'warp' | 'arrival'
+// hub -> era (era select) -> warp (the cutscene, which ends on the era's own page and puts the lab back to hub)
+export type Phase = 'hub' | 'era' | 'warp'
 export type ChatMode = 'chat' | 'login' | 'register'
 
 type State = {

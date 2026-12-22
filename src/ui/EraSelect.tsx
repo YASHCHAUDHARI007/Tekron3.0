@@ -9,6 +9,8 @@ function choose(id: EraId) {
 }
 
 function Picker() {
+  // the desert's code and models start downloading while the visitor is choosing
+  useEffect(() => { void import('../scenes/arabian/preload').then((m) => m.default()) }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const id = ERA_ORDER.find((k) => ERAS[k].key === e.key)

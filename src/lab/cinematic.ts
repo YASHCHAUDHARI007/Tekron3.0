@@ -1,5 +1,5 @@
 import gsap from 'gsap'
-import { ERA_ORDER, type EraId } from '../lib/eras'
+import { ERAS, ERA_ORDER, type EraId } from '../lib/eras'
 import { sfx } from '../lib/sound'
 import { useApp } from '../store/useApp'
 import { HOVER, reducedMotion, resetRig, rig } from './rig'
@@ -8,15 +8,18 @@ import { HOVER, reducedMotion, resetRig, rig } from './rig'
 const HOVER_TO_PORTAL = 6 - HOVER - 0.9 // the hull's centre sits ~0.9 above its base
 
 // DOM overlays the timeline drives; Arrival registers them.
-export const dom: Record<'white' | 'flash' | 'arrival' | 'content', HTMLElement | null> = {
-  white: null, flash: null, arrival: null, content: null,
-}
+export const dom: Record<'white' | 'flash', HTMLElement | null> = { white: null, flash: null }
+// The router's navigate, registered by App.
+export const route: { go: (path: string) => void } = { go: () => {} }
 
 let tl: gsap.core.Timeline | null = null
+let holding = false // the white is up, waiting for the era page to draw
 
 function resetDom() {
-  gsap.set([dom.white, dom.flash, dom.arrival, dom.content], { clearProps: 'all' })
-  gsap.set([dom.white, dom.flash, dom.arrival, dom.content], { autoAlpha: 0 })
+  gsap.set([dom.white, dom.flash], { clearProps: 'all' })
+  gsap.set([dom.white, dom.flash], { autoAlpha: 0 })
+  holding = false
+  if (dom.white) delete dom.white.dataset.hold
 }
 
 export function zoom(to: 0 | 1) {
@@ -39,11 +42,28 @@ export function skip() {
   sfx.stopAll() // jumping the playhead fires every cue at once
 }
 
-function arrive(t: gsap.core.Timeline, at: number) {
-  t.call(() => useApp.getState().set({ phase: 'arrival' }), [], at)
-  t.set(dom.arrival, { autoAlpha: 1 }, at)
-  t.to(dom.white, { autoAlpha: 0, duration: 0.48, ease: 'power2.out' }, at)
-  t.fromTo(dom.content, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power2.out', immediateRender: false }, at + 0.15)
+// Hands over to the era's page under solid white. The white stays up through the route change until the page calls
+// reveal(), so there is never a frame of anything else.
+function handoff(era: EraId) {
+  holding = true
+  gsap.set(dom.white, { autoAlpha: 1 })
+  if (dom.white) dom.white.dataset.hold = '' // a loader fades in on the white if the page is slow
+  route.go(ERAS[era].path)
+  gsap.delayedCall(25, reveal) // never leave a visitor on white if the page fails to load
+  // the lab is off screen from here: put it back to rest so returning is clean
+  sfx.humOff()
+  gsap.killTweensOf(rig)
+  resetRig()
+  useApp.getState().set({ phase: 'hub', era: null })
+}
+
+export const isHolding = () => holding
+export function reveal() {
+  if (!holding) return
+  holding = false
+  gsap.killTweensOf(reveal)
+  if (dom.white) delete dom.white.dataset.hold
+  gsap.to(dom.white, { autoAlpha: 0, duration: 0.65, ease: 'power2.out' })
 }
 
 export function play(era: EraId) {
@@ -58,7 +78,7 @@ export function play(era: EraId) {
   if (reducedMotion()) {
     t.to(rig, { portal: 1, duration: 0.6 }, 0)
     t.to(dom.white, { autoAlpha: 1, duration: 0.5 }, 0.5)
-    arrive(t, 1.1)
+    t.call(handoff, [era], 1.1)
     return
   }
   sfx.whoosh(2.6)
@@ -107,5 +127,5 @@ export function play(era: EraId) {
   t.to(rig, { exit: 1, push: 1, duration: 0.28, ease: 'power2.in' }, 7.9) // momentum carries ship and camera into the core
   // the white is a DOM layer above every UI layer, never the canvas: tone mapping would turn a WebGL white grey
   t.to(dom.white, { autoAlpha: 1, duration: 0.28, ease: 'power3.in' }, 7.9)
-  arrive(t, 8.36) // 0.18 s of solid white while the arrival screen swaps in underneath
+  t.call(handoff, [era], 8.24)
 }

@@ -370,23 +370,24 @@ function Stage({ onClose }: { onClose: () => void }) {
   )
 }
 
-export default function Chitrangda() {
+// launcher = false on pages with their own assistant: she then only steps in for the login and register flows.
+export default function Chitrangda({ launcher = true }: { launcher?: boolean }) {
   const open = useApp((s) => s.chat)
-  const visible = useApp((s) => s.phase === 'hub' || s.phase === 'arrival')
+  const visible = useApp((s) => s.phase === 'hub')
   const fab = useRef<HTMLButtonElement>(null)
   const set = (chat: boolean) => useApp.getState().set({ chat, chatMode: 'chat' })
   if (!visible) return null
   return (
     <>
       <AnimatePresence>{open && <Stage onClose={() => { set(false); requestAnimationFrame(() => fab.current?.focus()) }} />}</AnimatePresence>
-      <div className="chit-wrap fixed bottom-4 right-4 z-[45] sm:bottom-7 sm:right-7" data-hidden={open || undefined} inert={open}>
+      {launcher && <div className="chit-wrap fixed bottom-4 right-4 z-[45] sm:bottom-7 sm:right-7" data-hidden={open || undefined} inert={open}>
         <button ref={fab} type="button" className="chit-fab" aria-expanded={open} aria-label="Talk to Chitrangda" onClick={() => set(true)}>
           <img src={AVATAR} alt="" width={60} height={60} />
           <Ring />
           <span className="online" aria-hidden />
         </button>
         <span className="chit-tip" aria-hidden>Talk to Chitrangda</span>
-      </div>
+      </div>}
     </>
   )
 }

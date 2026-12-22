@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { skip } from './lab/cinematic'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { reveal, route, skip } from './lab/cinematic'
 import Chitrangda from './chitrangda/Chitrangda'
 import EraSelect from './ui/EraSelect'
 import Hud from './ui/Hud'
@@ -18,11 +18,15 @@ const About = lazy(() => import('./pages/About'))
 const Sponsors = lazy(() => import('./pages/Sponsors'))
 const Contact = lazy(() => import('./pages/Contact'))
 const Hospitality = lazy(() => import('./pages/Hospitality'))
+const ArabianNights = lazy(() => import('./scenes/ArabianNightsScene'))
+const EraPlaceholder = lazy(() => import('./scenes/EraPlaceholder'))
 
 export default function App() {
-  const phase = useApp((s) => s.phase)
   const ready = useApp((s) => s.ready)
-  const home = useLocation().pathname === '/'
+  const { pathname } = useLocation()
+  const home = pathname === '/'
+  const navigate = useNavigate()
+  useEffect(() => { route.go = (path) => void navigate(path) }, [navigate])
   // The emblem preloader covers the lab until it is drawing: at startup, or later if a visitor who landed on a
   // module page heads to the lab before it finished loading. Module pages themselves never wait for the lab.
   const [preload, setPreload] = useState(home)
@@ -32,23 +36,27 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  useEffect(() => { if (home) document.title = 'Tekron 3.0 — A Journey Through Time' }, [home])
+  useEffect(() => {
+    if (!home) return
+    document.title = 'Tekron 3.0 — A Journey Through Time'
+    reveal() // Back pressed while the era page was still loading under the white
+  }, [home])
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">
       {/* The lab stays mounted under the module pages but stops drawing, so returning to it is instant. */}
       <div className="absolute inset-0" inert={!home}>
         <Suspense fallback={null}>
-          <Lab frameloop={!home || phase === 'arrival' ? 'never' : 'always'} />
+          <Lab frameloop={home ? 'always' : 'never'} />
         </Suspense>
       </div>
-      {/* Hidden, not unmounted: the cutscene keeps references to these overlays. */}
+      {/* Hidden, not unmounted, so coming back is instant. */}
       <div style={{ display: home ? undefined : 'none' }}>
         <div className="vignette pointer-events-none absolute inset-0" />
         <Navigation />
         <EraSelect />
-        <Arrival />
         <Hud />
       </div>
+      <Arrival />
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={null} />
@@ -59,11 +67,14 @@ export default function App() {
           <Route path="/sponsors" element={<Sponsors />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/hospitality" element={<Hospitality />} />
+          <Route path="/era/arabian-nights" element={<ArabianNights />} />
+          <Route path="/era/retro" element={<EraPlaceholder era="retro" />} />
+          <Route path="/era/dystopian" element={<EraPlaceholder era="future" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
       <Profile />
-      <Chitrangda />
+      <Chitrangda launcher={pathname !== '/era/arabian-nights'} />
       {preload && <Preloader />}
     </main>
   )

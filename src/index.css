@@ -293,7 +293,6 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* Arrival */
-.arrival { background: radial-gradient(60% 55% at 50% 45%, #16181e, #000 75%); }
 .arr-year { font: 600 clamp(6rem, 22vw, 15rem)/0.85 var(--font-display); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 60px rgba(255, 255, 255, 0.18); }
 
 .vignette { background: radial-gradient(120% 95% at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.7) 100%); }
@@ -426,3 +425,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .ld-mark.pl-logo { position: absolute; inset: 0; z-index: 1; margin: auto; width: clamp(28px, 22%, 64px); pointer-events: none; animation-delay: 0s; }
 /* logo plates are light: draw the emblem dark there */
 :is(.spon-plate:not(.spon-plate-dark), .hosp-stalls li) .ld-mark { filter: brightness(0) !important; opacity: 0.55; } /* beats the pl-cycle glow keyframes */
+/* slow connection: the emblem draws itself in black on the held white */
+.white-mark { opacity: 0; }
+.white-mark .pl-logo { width: 110px; filter: brightness(0) !important; }
+#portal-whiteout[data-hold] .white-mark { animation: ld-in 500ms ease 1600ms both; opacity: 1; }
