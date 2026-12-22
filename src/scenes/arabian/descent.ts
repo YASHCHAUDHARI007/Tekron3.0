@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { rig } from '../../lab/rig'
+import { rig, setVtolIntensity } from '../../lab/rig'
 import { HEADING, PARKED, PORTAL, REST, SHIP_SCALE, TILT, ship, step, tale } from './tale'
 
 // The starship's arrival as one continuous flight: a banked glide out of the sky portal, a nose-up flare that spends all
@@ -72,13 +72,13 @@ export function descend(T: number, dt: number) {
   // engines
   rig.throttle = T < TOUCH ? 1.5 - 1.35 * step(1.0, 3.1, T) : 0.15 + (STANDBY - 0.15) * step(TOUCH, TOUCH + 0.5, T)
   rig.settle = 0.5 * step(1.8, 2.6, T) + 0.5 * step(4.3, TOUCH, T)
-  tale.jets = step(FLARE, 3.1, T) * (1 - step(TOUCH, TOUCH + 0.45, T))
+  setVtolIntensity(step(FLARE, 3.1, T) * (1 - step(TOUCH, TOUCH + 0.45, T)))
   tale.wash = T < WASH || T > CUT + 1.4 ? -1 : T - WASH
   tale.portal = (0.85 + 0.15 * step(0, 0.5, T)) * (1 - step(5.2, 6.15, T))
 }
-export const WASH_CUT = CUT - WASH, WASH_PEAK = 4.45 - WASH // engine cut-off and full blast (2.5 m up), on the wash's own clock
+export const LAND_WASH = { peak: 4.45 - WASH, cut: CUT - WASH } // engine cut-off and full blast (2.5 m up), on the wash's own clock
 
 export function parkShip() {
   ship.position.copy(PARKED); ship.quaternion.copy(REST); ship.scale.setScalar(SHIP_SCALE)
-  rig.settle = 1; rig.throttle = STANDBY; tale.portal = 0; tale.jets = 0; tale.wash = -1
+  rig.settle = 1; rig.throttle = STANDBY; setVtolIntensity(0); tale.portal = 0; tale.wash = -1
 }

@@ -5,13 +5,14 @@ import * as THREE from 'three'
 import { ARABIAN_EVENTS, GATE_RANGE, type PalaceId } from '../../data/arabianEvents'
 import { arabianAudio } from '../../lib/arabianAudio'
 import { isHolding, leave } from '../../lab/cinematic'
-import { reducedMotion, resetRig, rig } from '../../lab/rig'
+import { portalClip } from '../../lab/portalClip'
+import { reducedMotion, resetRig, rig, setVtolIntensity } from '../../lab/rig'
 import { useApp } from '../../store/useApp'
 import { solidTop } from './obstacles'
 import { gates } from './Palaces'
 import { carpetAt, mound } from './sand'
 import { actions, flight, resetArabian, useArabian, type Stage } from './stage'
-import { descend, HOLD, parkShip, resetDescent, TOUCH } from './descent'
+import { descend, HOLD, LAND_WASH, parkShip, resetDescent, TOUCH } from './descent'
 import { EYE, FLOOR, LAMP_REST, PARKED, PORTAL, carpet, clearSparks, damp, emit, genie, lamp, magic, ripple, ship, sky, spout, step, tale, veil } from './tale'
 import { CENTER, getTerrainHeight } from './terrain'
 
@@ -23,9 +24,14 @@ const a = v(), b = v(), c = v()
 // ---- arrival (seconds): the flight is descent.ts, then the camera glides to the traveller's place ----
 const LANDED = HOLD + 2.1
 // ---- going home (seconds): out along the parked ship's own nose, so it never has to turn round ----
-const LIFT = 1.0, BURN = 1.9, BREACH = 4.05
+const LIFT = 1.0, BURN = 1.9, BREACH = 4.13
+const BOARD = 30, UNBOARD = 32 // metres from the parked ship: the offer to fly home appears, and goes
+const EYE_STOP = 24 // the chase camera never comes nearer the sky portal than about this
+const THROUGH = 28 // metres past the portal's face by which hull and flames are all inside
+const JETS = 0.6, OFF_WASH = { peak: 0.6, cut: 1.75 } // belly jets light; their sand wash runs until she is about 7 m up
 const OUT = v(PARKED.x - 16, FLOOR + 62, PARKED.z + 122), BEND = v(PARKED.x, PARKED.y + 5, PARKED.z + 36)
 const WATCH = v(PARKED.x - 8.5, getTerrainHeight(PARKED.x - 8.5, PARKED.z - 13) + 0.95, PARKED.z - 13) // low in the sand behind her
+const FACE = WATCH.clone().sub(OUT).normalize() // the way the take-off's portal looks: back at the ship
 const LOW = v(-4, getTerrainHeight(-4, 28) + 2.2, 28) // the arrival's tripod
 
 const GOLD = [2.6, 1.5, 0.5] as const, TEAL = [0.4, 2.2, 2.1] as const, SAND = [0.86, 0.5, 0.27] as const
@@ -60,7 +66,7 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
 
   useEffect(() => {
     resetArabian(); resetRig(); clearSparks()
-    Object.assign(tale, { t: 0, warm: true, portal: 0, dust: -1, wash: -1, jets: 0, ...FRESH })
+    Object.assign(tale, { t: 0, warm: true, portal: 0, wash: -1, blast: LAND_WASH, ...FRESH })
     sky.at.copy(PORTAL); sky.faces.set(-9, 1, 22)
     s.known = known
     mound.value = known ? -1 : 1; carpetAt.value.set(0, -100, 0, 0)
@@ -101,7 +107,7 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
         Object.assign(tale, FRESH)
         mound.value = 1; carpetAt.value.set(0, -100, 0, 0); genie.scale.setScalar(1)
         s.known = false; s.keys.clear()
-        useArabian.setState({ docked: false, open: false, gate: null, rub: 0, speaking: false, welcome: false })
+        useArabian.setState({ docked: false, open: false, gate: null, aboard: false, rub: 0, speaking: false, welcome: false })
         go('buried')
       })
     }
@@ -112,11 +118,12 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       if (calm) { leave('arabian-nights'); return }
       useApp.getState().set({ phase: 'return', chat: false, profile: false })
       e1.setFromQuaternion(cam.quaternion); s.fromYaw = e1.y; s.fromPitch = e1.x
-      s.from.copy(cam.position); s.cues = 0; tale.t = 0; tale.portal = 0; tale.dust = -1
+      s.from.copy(cam.position); s.cues = 0; tale.t = 0; tale.portal = 0; tale.blast = OFF_WASH
       sky.at.copy(OUT); sky.faces.copy(WATCH)
       s.near = s.from.distanceTo(WATCH) < 60
       if (!s.near) gsap.timeline().to(veil.el, { autoAlpha: 1, duration: 0.24, ease: 'power2.in' }).to(veil.el, { autoAlpha: 0, duration: 0.5, ease: 'power2.out' }, '+=0.06')
       arabianAudio.flightWind(0)
+      portalClip.plane.setFromNormalAndCoplanarPoint(FACE, OUT)
       useArabian.setState({ leaving: true, open: false, speaking: false })
     }
 
@@ -125,7 +132,7 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       const st = stage()
       if (st === 'flight' && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault() // Space climbs; it never presses a focused button or scrolls
       if (e.repeat) return
-      if (e.code === 'KeyE') { if (st === 'buried') actions.pickUp(); else if (st === 'flight') register() }
+      if (e.code === 'KeyE') { if (st === 'buried') actions.pickUp(); else if (st === 'flight') { if (useArabian.getState().gate) register(); else if (useArabian.getState().aboard) actions.depart() } }
       if (e.code === 'KeyR' && st === 'rub') s.holdR = true
       s.keys.add(e.code)
     }
@@ -206,7 +213,6 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
     const st = useArabian.getState(), stage = st.stage
     if (tale.warm) { warmUp(); return }
     tale.t += dt
-    if (tale.dust >= 0) tale.dust += dt
     const t = tale.t
 
     // a little life in the held camera: the look follows the pointer a few degrees
@@ -217,8 +223,6 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
     if (stage === 'arrival') {
       if (calm && t < LANDED) tale.t = LANDED
       const T = tale.t, down = T - TOUCH
-      cue(0, 0.02, () => { if (T < 1) arabianAudio.portal() })
-      cue(1, 1.6, () => { if (T < 3) arabianAudio.landing(TOUCH - T) })
       descend(T, dt)
       if (T > 3.4 && T < TOUCH) for (let i = 0; i < 5; i++) { // loose grains race out under the blast, never high enough to veil the hull
         const w = Math.random() * 6.28, r = 2 + Math.random() * 2, sp = 9 + Math.random() * 7
@@ -236,7 +240,7 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       cam.position.lerpVectors(LOW, seat, g)
       cam.quaternion.slerpQuaternions(q1, s.known ? face(-0.1) : face(-0.27 + lookY * g, lookX * g), g)
       if (!calm) {
-        const shake = Math.exp(-ship.position.distanceTo(LOW) / 14) * 0.02 * tale.jets
+        const shake = Math.exp(-ship.position.distanceTo(LOW) / 14) * 0.02 * rig.vtol
         cam.position.x += Math.sin(now * 47) * shake; cam.position.y += Math.sin(now * 61 + 1) * shake
         if (down > 0) cam.position.y -= 0.09 * Math.sin(down * 32) * Math.exp(-down * 13) // the thud comes up through the sand
       }
@@ -352,34 +356,40 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
   // The way home. The camera drops into the sand behind the parked ship as a portal opens ahead of her nose; she lifts,
   // burns for it, and the white takes over at the threshold.
   function depart(T: number, dt: number, now: number) {
-    cue(0, 0.3, () => arabianAudio.portal())
-    cue(1, 0.5, () => arabianAudio.takeoff(BURN - 0.5, BREACH - BURN + 0.4))
-    cue(2, LIFT - 0.15, () => { tale.dust = 0 })
-    cue(3, BREACH, () => leave('arabian-nights', 0.35))
+    cue(0, BREACH, () => leave('arabian-nights', 0.36))
     tale.form *= 1 - damp(6, dt); tale.vortex *= 1 - damp(6, dt); tale.wisp *= 1 - damp(6, dt); tale.glow *= 1 - damp(4, dt)
 
     parkShip()
     tale.portal = step(0.3, 1.5, T)
     rig.settle = 1 - step(0.5, 1.3, T)
-    rig.throttle = 1.5 * step(0.5, 1.15, T) + step(BURN, 3.0, T)
-    const up = 7 * step(LIFT, 2.6, T), u = Math.pow(Math.max(0, (T - BURN) / (BREACH + 0.1 - BURN)), 2.4), w = 1 - u
+    // the belly jets lift her straight off the sand, then hand over to the rear engines for the climb
+    const lit = Math.min(1, Math.max(0, (T - JETS) / 0.7))
+    setVtolIntensity(lit * (2 - lit) * (1 - step(BURN, BURN + 0.65, T)))
+    tale.wash = T < JETS + 0.1 || T > 3.7 ? -1 : T - JETS - 0.1
+    rig.throttle += 0.35 * step(0.5, 1.15, T) + 2.1 * step(BURN, BURN + 0.75, T)
+    const up = 7 * step(LIFT, 2.6, T), u = Math.pow(Math.max(0, (T - BURN) / (4.15 - BURN)), 2.4), w = 1 - u
     q1.copy(ship.quaternion)
     ship.position.set(0, 0, 0).addScaledVector(PARKED, w * w).addScaledVector(BEND, 2 * w * u).addScaledVector(OUT, u * u)
     ship.position.y += up - 7 * u // the climb is folded into the run-in, so she still meets the portal dead centre
     a.set(0, 0, 0).addScaledVector(PARKED, -w).addScaledVector(BEND, w - u).addScaledVector(OUT, u).normalize() // heading
     aim(ship.position, b.copy(ship.position).add(a), q2)
     ship.quaternion.slerpQuaternions(q1, q2, step(1.7, 2.9, T))
+    const past = -portalClip.plane.distanceToPoint(ship.position) // metres her middle is beyond the portal's face
+    portalClip.on = past > -20; portalClip.gone = past > THROUGH
     const sway = step(LIFT, 1.6, T) * (1 - step(2.6, 3.4, T))
     ship.quaternion.multiply(q1.setFromEuler(e1.set(0.13 * sway, 0, Math.sin(now * 2.3) * 0.035 * sway)))
     if (T > LIFT - 0.15 && T < 2.5) for (let i = 0; i < 6; i++) {
       const r = Math.random() * 6.28, d = 2 + Math.random() * 2.5, sp = 8 + Math.random() * 11
-      emit(b.set(PARKED.x + Math.cos(r) * d, FLOOR + 0.1, PARKED.z + Math.sin(r) * d), Math.cos(r) * sp, 1 + Math.random() * 3.5, Math.sin(r) * sp, { life: 0.8 + Math.random(), size: 0.02 + Math.random() * 0.03, color: SAND, glow: 0, gravity: -5 })
+      emit(b.set(PARKED.x + Math.cos(r) * d, FLOOR + 0.1, PARKED.z + Math.sin(r) * d), Math.cos(r) * sp, 0.6 + Math.random() * 2.8, Math.sin(r) * sp, { life: 0.8 + Math.random(), size: 0.02 + Math.random() * 0.03, color: SAND, glow: 0, gravity: -5 })
     }
 
     // camera: watches from the sand, then falls in behind and a little below her
     const chase = step(2.1, 3.3, T), g = s.near ? step(0, 0.95, T) : T < 0.27 ? 0 : 1
     b.copy(ship.position).addScaledVector(a, -15); b.y = Math.max(b.y - 2.4, getTerrainHeight(b.x, b.z) + 1)
     cam.position.lerpVectors(WATCH, b, chase)
+    // she goes in alone: the camera eases to a stop on the desert side of the portal
+    const gap = portalClip.plane.distanceToPoint(cam.position)
+    cam.position.addScaledVector(FACE, Math.max(0, EYE_STOP + 5 * Math.log1p(Math.exp((gap - EYE_STOP) / 5)) - gap))
     c.copy(ship.position); c.y += 3.2 * (1 - chase); c.addScaledVector(a, 24 * chase)
     aim(cam.position, c, cam.quaternion)
     if (g < 1) { // turned by heading and pitch, never through a roll
@@ -471,6 +481,8 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       if (d <= GATE_RANGE + (st.gate === e.id ? 4 : 0) && flight.y - g.y < 34) gate = e.id
     }
     if (gate !== st.gate) useArabian.setState({ gate })
+    const far = PARKED.distanceTo(carpet.position), aboard = !gate && far < (st.aboard ? UNBOARD : BOARD)
+    if (aboard !== st.aboard) useArabian.setState({ aboard })
   }
 
   // Behind the cover: look every way once with everything visible, so shaders, textures and shadows are on the GPU.
@@ -481,9 +493,10 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
     parkShip()
     genie.position.copy(GENIE_AT); carpet.position.copy(HOVER)
     cam.position.copy(EYE).setY(EYE.y + 3)
-    cam.quaternion.copy(face(f % 2 ? 0.1 : -0.12, -f * (Math.PI / 4)))
-    tale.dust = 1
-    if (f >= 8) { tale.warm = false; tale.dust = -1; tale.t = 0; rig.settle = 0; rig.throttle = 1.5; useArabian.setState({ ready: true }) }
+    cam.quaternion.copy(face(f % 2 ? 0.1 : -0.12, -(f === 8 ? 3 : f) * (Math.PI / 4)))
+    portalClip.on = f === 8; portalClip.plane.constant = 1e4 // a second look at the ship, as the portal will cut it
+    setVtolIntensity(0.01) // draws the belly jets too
+    if (f >= 9) { tale.warm = false; portalClip.on = false; setVtolIntensity(0); tale.t = 0; rig.settle = 0; rig.throttle = 1.5; useArabian.setState({ ready: true }) }
   }
   return null
 }

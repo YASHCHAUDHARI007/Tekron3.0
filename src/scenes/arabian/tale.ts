@@ -7,9 +7,8 @@ export const tale = {
   t: 0, // seconds into the current stage
   warm: true, // the first frames draw everything once, so nothing compiles mid-story
   portal: 0, // sky portal: 0 closed .. 1 open
-  dust: -1, // seconds since the take-off jets hit the sand; negative = not yet
-  wash: -1, // seconds since the landing jets reached the sand; negative = no wash
-  jets: 0, // belly jets that carry the ship down, 0..1
+  wash: -1, // seconds since the belly jets reached the sand; negative = no wash
+  blast: { peak: 1, cut: 1 }, // when that wash is at full strength and when it stops, on the same clock
   heat: 0, // lamp warmth from rubbing, 0..1
   wisp: 0, // smoke curling from the spout
   vortex: 0, // the genie's smoke column

@@ -95,7 +95,7 @@ export default function ArabianNightsScene() {
     <main className="fixed inset-0 z-40 overflow-hidden bg-black" aria-label="Arabian Nights era">
       <h1 className="sr-only">Arabian Nights era, year 0850</h1>
       <Canvas dpr={dpr} shadows="percentage" camera={{ fov: 52, near: 0.08, far: 4200 }} gl={{ antialias: false, powerPreference: 'high-performance' }}
-        onCreated={(st) => { if (import.meta.env.DEV) Object.assign(window, { __ar: st, __ars: useArabian, __arf: flight }) }}>
+        onCreated={(st) => { st.gl.localClippingEnabled = true; if (import.meta.env.DEV) Object.assign(window, { __ar: st, __ars: useArabian, __arf: flight }) }}>
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
         <Suspense fallback={null}><World /><Start known={known} warped={warped} /></Suspense>
         <BeaconDriver els={beacons} />
