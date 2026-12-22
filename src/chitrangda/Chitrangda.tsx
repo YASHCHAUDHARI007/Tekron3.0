@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, type TargetAndTransition } from 'framer-motion'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GREETING, QUICK_PROMPTS } from './knowledge'
 import { reducedMotion } from '../lab/rig'
@@ -9,7 +9,7 @@ import { askChitrangda, type ChatMessage } from './service'
 import { useApp, type ChatMode } from '../store/useApp'
 import { zoom } from '../lab/cinematic'
 import { useAuth } from '../services/AuthContext'
-import { AVATARS, EMAIL_RE, MIN_PASSWORD, USERNAME_RE, emailTaken, firstName, normUsername, usernameTaken, type NewUser } from '../services/authService'
+import { AVATARS, EMAIL_RE, MIN_PASSWORD, USERNAME_RE, emailTaken, firstName, normUsername, usernameTaken, type NewUser, type PublicUser } from '../services/authService'
 
 const AVATAR = '/images/chitrangda-avatar.png'
 const FIGURE = '/images/chitrangda/idle.webp'
@@ -55,9 +55,36 @@ const REGISTER: RegStep[] = [
 const LOGIN_ASK = ['Welcome back! Please enter your username or email to access your Tekron 3.0 account.', 'Got it. Now enter your password.']
 const MASK = '••••••••'
 type Flow = { mode: 'chat' } | { mode: 'register'; step: number; data: Partial<NewUser> } | { mode: 'login'; step: number; id: string }
-type Action = { label: string; run: () => void }
+export type Action = { label: string; run: () => void }
 
-function Stage({ onClose }: { onClose: () => void }) {
+// Who is on stage. Chitrangda is the default; an era's own assistant brings its own figure, words and answers.
+export type Guide = {
+  name: string
+  person: string // as written in labels
+  skin?: string // extra class on the figure and the console
+  figure: { src: string; width: number; height: number; mouths?: string[] }
+  tag?: string // small line above the name
+  placeholder: string
+  prompts: readonly string[]
+  pinned?: boolean // prompts stay up for the whole chat
+  greet: (user: PublicUser | null) => string
+  greeted?: () => void
+  ask: (query: string, history: ChatMessage[]) => Promise<string>
+  command?: (query: string) => Action[] | 'done' | null // a request to do something: buttons to offer with the answer, or carried out
+  cancelled: string
+  back?: string // label of the button that closes the console after login; EXPLORE EVENTS without it
+  cta?: Action // always on screen
+  exit?: TargetAndTransition // how the figure leaves
+  delay?: number // ms before the console follows the figure in
+}
+const CHITRANGDA: Guide = {
+  name: 'CHITRANGDA', person: 'Chitrangda', figure: { src: FIGURE, width: 512, height: 535, mouths: MOUTHS },
+  placeholder: 'Ask about eras, events, registration…', prompts: QUICK_PROMPTS, ask: askChitrangda,
+  greet: (user) => (user ? `Welcome back, ${firstName(user)}! How can I help you navigate Tekron 3.0 today?` : GREETING),
+  cancelled: 'No problem. Ask me anything about Tekron 3.0.',
+}
+
+export function Stage({ onClose, guide = CHITRANGDA }: { onClose: () => void; guide?: Guide }) {
   const auth = useAuth()
   const mode = useApp((s) => s.chatMode)
   const [flow, setFlowState] = useState<Flow>({ mode: 'chat' })
@@ -73,6 +100,7 @@ function Stage({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const cta = useRef<HTMLButtonElement>(null)
   const sway = useRef<HTMLDivElement>(null)
   const mouth = useRef<HTMLImageElement>(null)
   const skip = useRef(false)
@@ -88,7 +116,7 @@ function Stage({ onClose }: { onClose: () => void }) {
     const m = mouth.current
     if (!m) return
     if (!ch || !/[a-z0-9]/i.test(ch)) { m.style.opacity = '0'; return }
-    if (++flap.current % 3 === 1) m.src = MOUTHS[(flap.current / 3) & 1]
+    if (++flap.current % 3 === 1) m.src = guide.figure.mouths![(flap.current / 3) & 1]
     m.style.opacity = '1'
   }
 
@@ -141,7 +169,7 @@ function Stage({ onClose }: { onClose: () => void }) {
     requestAnimationFrame(() => input.current?.focus())
     return speak(thread.current, m === 'register' ? REGISTER[0].ask({}) : LOGIN_ASK[0])
   }
-  const cancel = () => { setFlow({ mode: 'chat' }); setActions([]); void speak(thread.current, 'No problem. Ask me anything about Tekron 3.0.') }
+  const cancel = () => { setFlow({ mode: 'chat' }); setActions([]); void speak(thread.current, guide.cancelled) }
   const toLab = () => onClose()
   const toProfile = () => useApp.getState().set({ chat: false, chatMode: 'chat', profile: true })
   const navigate = useNavigate()
@@ -161,7 +189,7 @@ function Stage({ onClose }: { onClose: () => void }) {
       try {
         const u = await auth.register(data as NewUser)
         setFlow({ mode: 'chat' })
-        setActions([{ label: 'OPEN MY PROFILE', run: toProfile }, { label: 'BACK TO TIME LAB', run: toLab }])
+        setActions([{ label: 'OPEN MY PROFILE', run: toProfile }, { label: guide.back ?? 'BACK TO TIME LAB', run: toLab }])
         return `All set, ${firstName(u)}! Your Tekron 3.0 crew credentials are active and you are logged in.`
       } catch (e) {
         setFlow({ mode: 'chat' })
@@ -181,7 +209,7 @@ function Stage({ onClose }: { onClose: () => void }) {
         setActions([{ label: 'TRY AGAIN', run: () => void start('login') }, { label: 'REGISTER', run: () => void start('register') }])
         return "Hmm, that username or password didn't match our records. Want to try again or register a new account?"
       }
-      setActions([{ label: 'VIEW PROFILE', run: toProfile }, { label: 'EXPLORE EVENTS', run: toEvents }])
+      setActions([{ label: 'VIEW PROFILE', run: toProfile }, guide.back ? { label: guide.back, run: onClose } : { label: 'EXPLORE EVENTS', run: toEvents }])
       return `Okay, you are logged in! Welcome back, ${firstName(u)}.`
     })
     requestAnimationFrame(() => input.current?.focus())
@@ -201,7 +229,10 @@ function Stage({ onClose }: { onClose: () => void }) {
       setDraft('')
       return start(/^(log ?in|sign ?in)$/i.test(q) ? 'login' : 'register')
     }
-    await turn(q, (history) => askChitrangda(q, history))
+    const offer = guide.command?.(q)
+    if (offer === 'done') return
+    await turn(q, (history) => guide.ask(q, history))
+    if (offer && alive.current) setActions(offer)
   }
   const pickAvatar = (a: NewUser['avatar']) => {
     const f = flowRef.current
@@ -212,14 +243,15 @@ function Stage({ onClose }: { onClose: () => void }) {
   // Greets as she steps up; Esc closes from anywhere.
   useEffect(() => {
     alive.current = true
-    MOUTHS.forEach((src) => { new Image().src = src })
+    guide.figure.mouths?.forEach((src) => { new Image().src = src })
     const t = setTimeout(() => {
-      input.current?.focus()
-      if (mode === 'chat') void speak([], auth.user ? `Welcome back, ${firstName(auth.user)}! How can I help you navigate Tekron 3.0 today?` : GREETING)
-    }, 380)
+      if (guide.cta) cta.current?.focus({ preventScroll: true }); else input.current?.focus()
+      if (mode === 'chat') void speak([], guide.greet(auth.user)).then(() => { if (alive.current) guide.greeted?.() })
+    }, 380 + (guide.delay ?? 0))
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => { alive.current = false; clearTimeout(t); window.removeEventListener('keydown', onKey) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one entrance per visit; the guide never changes while on stage
   }, [])
 
   // LOGIN / REGISTER (on opening, or pressed while she is open) starts that flow, then the request is cleared so the
@@ -265,14 +297,15 @@ function Stage({ onClose }: { onClose: () => void }) {
       ? flow.step === 0
         ? { label: 'Username or email', placeholder: 'Username or email', type: 'text', auto: 'username', secret: false }
         : { label: 'Password', placeholder: 'Password', type: 'text', auto: 'current-password', secret: true }
-      : { label: 'Message Chitrangda', placeholder: 'Ask about eras, events, registration…', type: 'text', auto: 'off', secret: false }
+      : { label: `Message ${guide.person}`, placeholder: guide.placeholder, type: 'text', auto: 'off', secret: false }
+  const enter = { duration: 0.34, ease: EASE, delay: 0.08 + (guide.delay ?? 0) / 1000 }
   return (
     <>
       <motion.div className="chit-scrim" aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.34, ease: EASE }} />
       <motion.div
-        className={`chit-figure ${speaking ? 'is-speaking' : ''}`} aria-hidden
+        className={`chit-figure ${guide.skin ?? ''} ${speaking ? 'is-speaking' : ''}`} aria-hidden
         initial={{ opacity: 0, y: 28, x: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.98, transition: { duration: 0.22 } }} transition={{ duration: 0.34, ease: EASE }}
+        exit={guide.exit ?? { opacity: 0, y: 20, scale: 0.98, transition: { duration: 0.22 } }} transition={{ duration: 0.34, ease: EASE }}
       >
         <div className="chit-floor" />
         <div ref={sway} className="chit-sway">
@@ -280,8 +313,8 @@ function Stage({ onClose }: { onClose: () => void }) {
             <div className="chit-nod">
               <div className="chit-body">
                 <div className="chit-rim" />
-                <img src={FIGURE} alt="" width={512} height={535} draggable={false} />
-                <img ref={mouth} className="chit-mouth" src={MOUTHS[0]} alt="" width={80} height={56} draggable={false} />
+                <img src={guide.figure.src} alt="" width={guide.figure.width} height={guide.figure.height} draggable={false} />
+                {guide.figure.mouths && <img ref={mouth} className="chit-mouth" src={guide.figure.mouths[0]} alt="" width={80} height={56} draggable={false} />}
               </div>
             </div>
           </div>
@@ -289,16 +322,17 @@ function Stage({ onClose }: { onClose: () => void }) {
       </motion.div>
 
       <motion.section
-        role="dialog" aria-label="Chat with Chitrangda" className="chit-console"
+        role="dialog" aria-label={`Chat with ${guide.person}`} className={`chit-console ${guide.skin ?? ''}`}
         initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10, transition: { duration: 0.18 } }}
-        transition={{ duration: 0.34, ease: EASE, delay: 0.08 }}
+        transition={enter}
       >
         <span className="tick tick-tl" aria-hidden /><span className="tick tick-tr" aria-hidden />
         <span className="tick tick-bl" aria-hidden /><span className="tick tick-br" aria-hidden />
         <span className="chit-link" aria-hidden />
         <header className="chit-head">
           <div className="flex-1">
-            <p className="chit-name">CHITRANGDA</p>
+            {guide.tag && <p className="chit-tag">{guide.tag}</p>}
+            <p className="chit-name">{guide.name}</p>
             <p className="chit-status">
               {speaking ? <><span className="chit-wave" aria-hidden><i /><i /><i /><i /></span>SPEAKING</> : <><span className="chit-dot" aria-hidden />ONLINE · LISTENING</>}
             </p>
@@ -323,7 +357,7 @@ function Stage({ onClose }: { onClose: () => void }) {
               ? <p key={i} className="msg msg-me">{m.content}</p>
               : <p key={i} className={`msg msg-bot ${speaking && i === last ? 'is-live' : ''}`} onClick={speaking && i === last ? () => { skip.current = true } : undefined} title={speaking && i === last ? 'Click to show the full reply' : undefined}>{m.content}</p>
           ))}
-          {busy && <p className="msg msg-bot typing" aria-label="Chitrangda is thinking"><i /><i /><i /></p>}
+          {busy && <p className="msg msg-bot typing" aria-label={`${guide.person} is thinking`}><i /><i /><i /></p>}
           <div ref={end} />
         </div>
         <p className="sr-only" aria-live="polite">{speaking || !said ? '' : said}</p>
@@ -332,11 +366,12 @@ function Stage({ onClose }: { onClose: () => void }) {
             {actions.map((a) => <button key={a.label} type="button" className="chip chip-act" onClick={a.run}>{a.label}</button>)}
           </div>
         )}
-        {flow.mode === 'chat' && actions.length === 0 && log.length <= 1 && (
+        {flow.mode === 'chat' && actions.length === 0 && (guide.pinned || log.length <= 1) && (
           <div className="chips">
-            {QUICK_PROMPTS.map((q) => <button key={q} type="button" className="chip" onClick={() => void send(q)}>{q}</button>)}
+            {guide.prompts.map((q) => <button key={q} type="button" className="chip" onClick={() => void send(q)}>{q}</button>)}
           </div>
         )}
+        {guide.cta && <button ref={cta} type="button" className="btn btn-solid chit-cta" onClick={guide.cta.run}>{guide.cta.label}</button>}
         {avatarStep ? (
           <div className="chit-avatars" role="group" aria-label="Choose your chrononaut avatar">
             {(Object.keys(AVATARS) as NewUser['avatar'][]).map((a) => (
