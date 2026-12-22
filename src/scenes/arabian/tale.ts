@@ -7,7 +7,9 @@ export const tale = {
   t: 0, // seconds into the current stage
   warm: true, // the first frames draw everything once, so nothing compiles mid-story
   portal: 0, // sky portal: 0 closed .. 1 open
-  dust: -1, // seconds since the landing jets reached the sand; negative = not yet
+  dust: -1, // seconds since the take-off jets hit the sand; negative = not yet
+  wash: -1, // seconds since the landing jets reached the sand; negative = no wash
+  jets: 0, // belly jets that carry the ship down, 0..1
   heat: 0, // lamp warmth from rubbing, 0..1
   wisp: 0, // smoke curling from the spout
   vortex: 0, // the genie's smoke column
@@ -21,9 +23,15 @@ export const veil: { el: HTMLElement | null } = { el: null } // full-screen gold
 export const FLOOR = getTerrainHeight(0, 0)
 export const EYE = new THREE.Vector3(0, FLOOR + 1.7, 0)
 export const LAMP_REST = new THREE.Vector3(0.04, getTerrainHeight(0, -2.5) + 0.15, -2.5)
-export const PORTAL = new THREE.Vector3(-18, 88, -125)
+export const PORTAL = new THREE.Vector3(-52, 53, -116) // low and to the left, so the ship can glide in rather than dive
 export const sky = { at: PORTAL.clone(), faces: new THREE.Vector3(-9, 1, 22) } // the sky portal: overhead to arrive, off the ship's nose to leave
-export const PARKED = new THREE.Vector3(LANDING.x, getTerrainHeight(LANDING.x, LANDING.z) - 0.06, LANDING.z)
+// The parked ship lies on the sand: the plane through the terrain under its hull gives its height and its lean.
+const R = 3, under = [[R, 0], [-R, 0], [0, R], [0, -R]].map(([x, z]) => getTerrainHeight(LANDING.x + x, LANDING.z + z))
+export const PARKED = new THREE.Vector3(LANDING.x, (under[0] + under[1] + under[2] + under[3]) / 4 - 0.06, LANDING.z)
+export const HEADING = new THREE.Vector3(-0.0369, 0, 0.9993) // parked nose; the way home flies out along it
+export const TILT = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3((under[1] - under[0]) / (2 * R), 1, (under[3] - under[2]) / (2 * R)).normalize())
+export const REST = TILT.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), HEADING, new THREE.Vector3(0, 1, 0))))
+export const SHIP_SCALE = 1.75
 
 export const ship = new THREE.Object3D()
 export const lamp = new THREE.Object3D()
