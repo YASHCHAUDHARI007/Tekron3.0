@@ -4,7 +4,7 @@ The website for **Tekron 3.0**, the annual tech fest of Newton School of Technol
 
 Live: **https://tekron.injoradev.in**
 
-Visitors land in a dark, photoreal time lab. A stealth starship hovers on its launch pad in front of a black metallic portal. Choose **EVENTS**, pick an era, and the ship ignites, punches through the portal and races down a warp tunnel into a white flash on the other side.
+Visitors land in a dark, photoreal time lab. A stealth starship hovers on its launch pad in front of a black metallic portal. Choose **EVENTS**, pick an era, and the ship ignites, punches through the portal and races down a warp tunnel into a white flash. Behind the first of them is a world: an open desert at dusk with a lamp, a genie, a flying carpet and three palaces.
 
 ---
 
@@ -33,9 +33,10 @@ Visitors land in a dark, photoreal time lab. A stealth starship hovers on its la
 | Screen | What happens |
 |---|---|
 | **Hub** | The time lab: a starship idling on the pad with glowing engine bells, the black portal slowly turning, dust in the light. Six navigation plates (Competitions, Gallery, About, Sponsors, Contact, Hospitality) and the **EVENTS** launch control. |
-| **Era select** | The camera moves in and three destinations appear on a chronometer dial: **Arabian Nights (0850)**, **Retro 1900s (1920)** and **The Future (2199)**. |
+| **Era select** | The camera moves in and three destinations appear on a chronometer dial: **Arabian Nights (0850)**, **Retro 1900s (1920)** and **Dystopian (2199)**. |
 | **Warp** | An 8.4-second cinematic in one continuous chase shot: ignition, lift-off, breach through the portal, a glide down the warp tunnel, full acceleration, then a snap into the white exit portal. |
-| **Arrival** | A white-out clears to the arrival screen for the chosen era. The era worlds are placeholders for now. |
+| **Arabian Nights** (`/era/arabian-nights`) | The white clears over an open desert as your ship drops out of a portal in the sky and lands. Find the lamp, rub it, meet the genie, then fly his carpet to three palaces and register at their gates. |
+| **Retro**, **Dystopian** (`/era/retro`, `/era/dystopian`) | Placeholders with a way back to the lab. |
 
 Also on screen:
 
@@ -43,7 +44,7 @@ Also on screen:
 - **Animated favicon.** The browser tab icon is a small ticking clock that also shows the current time.
 - **Chitrangda**, the lab's assistant, sits bottom-right and answers questions about the fest.
 - **Sound** is synthesised live in the browser and is off by default. Toggle it at the top right.
-- **Skip.** Press **Esc** or the Skip button during the warp to jump straight to the arrival screen.
+- **Skip.** Press **Esc** or the Skip button during the warp to jump straight to the era.
 - **Footer:** "Made by humans of NST-SDC" and the starship model credit.
 
 ---
@@ -109,7 +110,8 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 .
 ├── index.html                 # entry, static favicon fallbacks, page title
 ├── public/                    # served as-is
-│   ├── models/                # stealth_starship.glb, lab_chamber.glb, black_portal.glb
+│   ├── models/                # stealth_starship.glb, lab_chamber.glb, black_portal.glb, arabian/
+│   ├── textures/arabian/      # tiling PBR sets shared by the desert models
 │   ├── images/                # logo emblem, Chitrangda avatar and full-body frames
 │   └── favicon*, apple-touch-icon.png
 ├── src/
@@ -132,11 +134,15 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   │   ├── Navigation.tsx     # navigation plates and the EVENTS control
 │   │   ├── Reticle.tsx        # chronometer dial
 │   │   ├── EraSelect.tsx      # era picker
-│   │   └── Arrival.tsx        # flash, white-out, arrival screen
+│   │   └── Arrival.tsx        # flash and the white-out that covers the change of page
+│   ├── scenes/                # the eras
+│   │   ├── ArabianNightsScene.tsx  # the desert: canvas, loading, sound, HUD
+│   │   ├── EraPlaceholder.tsx # retro and dystopian
+│   │   └── arabian/           # terrain, sky, sand, palaces, relics, flight, HUD, genie
 │   ├── pages/                 # module pages: /competitions /gallery /about /sponsors /contact /hospitality
 │   │   ├── SubPageLayout.tsx  # shared bar, hero and footer
 │   │   └── modules.ts         # the six modules (rail plates and nav strip)
-│   ├── data/festData.ts       # fest content, mirrored from Tekron 2.0 until 3.0 is confirmed
+│   ├── data/                  # festData.ts (fest content), arabianEvents.ts (palaces), genieKnowledge.ts
 │   ├── chitrangda/            # the assistant
 │   │   ├── Chitrangda.tsx     # launcher, full-body stage and console
 │   │   ├── service.ts         # answers (swap in a live model here)
@@ -144,6 +150,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   └── lib/
 │       ├── eras.ts            # era names, years, blurbs
 │       ├── sound.ts           # synthesised sound engine
+│       ├── arabianAudio.ts    # the desert's score and effects, also synthesised
 │       ├── favicon.ts         # animated clock favicon
 │       └── api.ts, demoApi.ts # API client for the backend (not in use yet)
 ├── assets/                    # source art, not served
@@ -152,7 +159,7 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 │   └── models/                # original model downloads (gitignored)
 ├── server/                    # Go API + SQLite (not in use yet)
 ├── scripts/
-│   ├── blender/               # generators for the lab and portal models (helpers in hardsurface.py)
+│   ├── blender/               # generators for the lab and portal (helpers in hardsurface.py) and arabian/
 │   └── chitrangda-sprite.mjs  # cleans the Chitrangda sprite sheet
 ├── .github/workflows/ci.yml   # CI/CD pipeline
 ├── vercel.json                # build command, output, SPA rewrite
@@ -165,11 +172,11 @@ No environment variables are needed for the site. `VITE_DEMO_MODE=true` swaps th
 
 ### State
 
-`src/store/useApp.ts` is a small Zustand store. `phase` moves through `hub` → `era` → `warp` → `arrival`. Beside it are `era`, `chat`, `sound` and `loadError`.
+`src/store/useApp.ts` is a small Zustand store. `phase` moves through `hub` → `era` → `warp`; the era itself is a page (`/era/…`). Beside it are `era`, `chat`, `sound` and `loadError`.
 
 ### One canvas, no per-frame React
 
-Everything 3D lives in a single React Three Fiber `<Canvas>` in `src/lab/Lab.tsx`, loaded lazily so the first paint is just the UI. Animation never goes through React state:
+The lab lives in a single React Three Fiber `<Canvas>` in `src/lab/Lab.tsx`, loaded lazily so the first paint is just the UI. Animation never goes through React state:
 
 - `src/lab/rig.ts` is a plain mutable object: throttle, lift, yaw, warp, speed, camera framing and so on.
 - GSAP tweens write to `rig`, and every component's `useFrame` reads from it.
@@ -187,9 +194,21 @@ Everything 3D lives in a single React Three Fiber `<Canvas>` in `src/lab/Lab.tsx
 | 5.5 – 7.9 | Continuous acceleration; the exit portal swells ahead |
 | 7.9 – 8.18 | 0.28 s snap into the exit portal |
 | 8.18 – 8.36 | Solid white held |
-| 8.36 | Arrival screen fades in |
+| 8.24 | The page changes to `/era/…` under the white, which lifts once that page has drawn a clean frame |
 
 Sound cues fire from the timeline. `skip()` jumps to the end and `reset()` returns to the lab; both silence audio. The white-out is a DOM layer (`#portal-whiteout`) above all UI. With `prefers-reduced-motion`, the whole cutscene becomes a short white crossfade.
+
+### The Arabian Nights desert
+
+`src/scenes/ArabianNightsScene.tsx` is a lazy page with its own canvas. The lab's canvas stays mounted but stops drawing.
+
+- **Story:** `arrival` → `buried` → `raise` → `rub` → `genie` → `mount` → `flight`. `Director.tsx` runs it, and writes to the plain objects in `tale.ts` that every other component reads.
+- **Controls in flight:** W/S or arrows to fly, A/D or the mouse to turn, Space up, C down, Shift to boost, E to register at a gate. Touch screens get hold buttons.
+- **Ground:** `terrain.ts` holds one height function for the drawn sand, the props and the carpet's lowest height. A worker bakes it to a map with slope, shade and sun visibility.
+- **Collision:** palaces and rocks are stamped into a one-metre height grid (`obstacles.ts`).
+- **Shadows:** a tight live map for the story, then one still map of the whole valley drawn at take-off. The carpet's own shadow is worked out in the sand shader.
+- **Genie:** takes Chitrangda's corner on this page only. His answers come from `askGenie` in `src/services/genieService.ts`.
+- **Registration** at a gate is a marker for now. It lasts until the visitor leaves the page.
 
 ### Shaders
 
@@ -213,7 +232,9 @@ The thrusters, portal, tunnel and exit portal are custom GLSL:
 | `public/models/lab_chamber.glb` | Generated by `scripts/blender/lab_chamber.py` |
 | `public/models/black_portal.glb` | Generated by `scripts/blender/black_portal.py` |
 
-The Blender scripts share helpers in `scripts/blender/hardsurface.py`.
+| `public/models/arabian/*.glb`, `public/textures/arabian/` | Generated by the scripts in `scripts/blender/arabian/` |
+
+The lab scripts share helpers in `scripts/blender/hardsurface.py`, the desert ones in `scripts/blender/arabian/kit.py`. Desert models carry no textures: their material names pick a shared set in `src/scenes/arabian/materials.ts`. Add `--prune false` when compressing them, or the empties that mark fires and gates are lost.
 
 **Regenerate a model:**
 
@@ -265,7 +286,7 @@ The UI is the time lab's chronometer HUD, taken from the Tekron 3.0 logo: obsidi
 
 ## Performance
 
-- One canvas. Device pixel ratio is capped at 1.5 and lowered automatically by `PerformanceMonitor`.
+- One canvas drawing at a time. Device pixel ratio is capped at 1.5 and lowered automatically by `PerformanceMonitor`.
 - Instancing for repeated geometry, and no allocations inside the frame loop.
 - Post-processing is one composer:
   - 2× MSAA.
