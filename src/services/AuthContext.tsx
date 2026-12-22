@@ -8,6 +8,7 @@ type Auth = {
   logout: () => void
   setAvatar: (avatar: auth.TekronUser['avatar']) => Promise<void>
   registerForEvent: (event: Pick<auth.RegisteredEvent, 'id' | 'eventName' | 'category'>) => Promise<void>
+  completeIntro: (intro: auth.EraIntro) => void // guests too
 }
 
 const Ctx = createContext<Auth | null>(null)
@@ -20,6 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: async (id, pw) => { const u = await auth.login(id, pw); if (u) setUser(u); return u },
     logout: () => { auth.logout(); setUser(null) },
     setAvatar: async (avatar) => { if (user) setUser(await auth.updateAvatar(user.id, avatar)) },
+    completeIntro: (intro) => { const u = auth.completeIntro(intro); if (u) setUser(u) },
     registerForEvent: async (event) => { if (user) setUser(await auth.registerForEvent(user.id, event)) },
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

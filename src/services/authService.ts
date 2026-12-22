@@ -15,6 +15,8 @@ export interface RegisteredEvent {
   teamName?: string
 }
 
+export type EraIntro = 'arabian-nights' | 'retro' | 'dystopian'
+
 export interface TekronUser {
   id: string // "TK3-XXXX"
   fullName: string
@@ -25,6 +27,7 @@ export interface TekronUser {
   passwordHash: string // `pbkdf2-sha256$<iterations>$<salt hex>$<hash hex>`
   joinedAt: string
   events: RegisteredEvent[]
+  completedEraIntros?: EraIntro[] // one-time era openings already played; absent on older accounts
 }
 
 export type PublicUser = Omit<TekronUser, 'passwordHash'>
@@ -32,6 +35,7 @@ export type NewUser = Pick<TekronUser, 'fullName' | 'email' | 'college' | 'usern
 
 const USERS = 'tekron-users'
 const SESSION = 'tekron-session'
+const INTROS = 'tekron_era_intros_v1' // the same list for guests, and for this browser whoever is signed in
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
@@ -42,6 +46,24 @@ const load = (): TekronUser[] => {
 }
 const save = (users: TekronUser[]) => localStorage.setItem(USERS, JSON.stringify(users))
 const strip = ({ passwordHash, ...u }: TekronUser): PublicUser => { void passwordHash; return u }
+
+export function localIntros(): EraIntro[] {
+  try { const v: unknown = JSON.parse(localStorage.getItem(INTROS) ?? '[]'); return Array.isArray(v) ? v as EraIntro[] : [] } catch { return [] }
+}
+// Adds what this browser has seen to the account; true when that changed it.
+function mergeIntros(user: TekronUser) {
+  const had = user.completedEraIntros ?? [], all = [...new Set([...had, ...localIntros()])]
+  user.completedEraIntros = all
+  return all.length > had.length
+}
+// Remembers a finished era opening here and, when signed in, on the account.
+export function completeIntro(intro: EraIntro): PublicUser | null {
+  try { localStorage.setItem(INTROS, JSON.stringify([...new Set([...localIntros(), intro])])) } catch { /* private mode: it plays again next visit */ }
+  const id = localStorage.getItem(SESSION), users = load(), user = users.find((u) => u.id === id)
+  if (!user) return null
+  if (mergeIntros(user)) save(users)
+  return strip(user)
+}
 
 // Slow, salted key derivation, so a copied store can't be brute-forced cheaply.
 const ITERATIONS = 600_000
@@ -85,7 +107,7 @@ export async function register(input: NewUser): Promise<PublicUser> {
   const id = newId(users)
   const user: TekronUser = {
     id, email, username, fullName: input.fullName.trim(), college: input.college.trim(), avatar: input.avatar,
-    passwordHash: await hashPassword(input.password), joinedAt: new Date().toISOString(), events: [],
+    passwordHash: await hashPassword(input.password), joinedAt: new Date().toISOString(), events: [], completedEraIntros: localIntros(),
   }
   save([...users, user])
   localStorage.setItem(SESSION, id)
@@ -95,8 +117,10 @@ export async function register(input: NewUser): Promise<PublicUser> {
 // Username or email. Returns null when either part is wrong, without saying which.
 export async function login(identifier: string, password: string): Promise<PublicUser | null> {
   const key = identifier.trim().toLowerCase()
-  const user = load().find((u) => u.username === key || u.email === key)
-  if (!user || !(await verifyPassword(password, user.passwordHash))) return null
+  const found = load().find((u) => u.username === key || u.email === key)
+  if (!found || !(await verifyPassword(password, found.passwordHash))) return null
+  const users = load(), user = users.find((u) => u.id === found.id) ?? found // read again: hashing takes a while
+  if (mergeIntros(user)) save(users)
   localStorage.setItem(SESSION, user.id)
   return strip(user)
 }
