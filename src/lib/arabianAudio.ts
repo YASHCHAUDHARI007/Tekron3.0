@@ -1,39 +1,16 @@
-// The Arabian Nights soundscape, all synthesised: an original piece in maqam Hijaz on D, desert wind and the
-// story's one-shots. Nothing creates an AudioContext or makes a sound until setEnabled(true).
+// The Arabian Nights soundscape: the theme on a loop, under synthesised desert wind and the story's one-shots.
+// Nothing creates an AudioContext, downloads the theme or makes a sound until setEnabled(true).
 
-const BPM = 74
-const STEP = 60 / BPM / 4 // a sixteenth
+const THEME = '/audio/arabian-theme.mp3' // assets/audio/arabian_theme.mp3 from 0:50 to its last note
+const THEME_LEVEL = 0.4 // it is mastered loud: this leaves room for the effects
+
 const HIJAZ = [0, 1, 4, 5, 7, 8, 10] // D Eb F# G A Bb C
 const midi = (deg: number) => 62 + 12 * Math.floor(deg / 7) + HIJAZ[((deg % 7) + 7) % 7]
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
-// Sixteen bars, call and response. A token is step:degree, with ~ for tremolo and g for a grace note.
 type Voice = 'oud' | 'qanun'
-const FORM: [Voice, string, number][] = [ // voice, phrase, bass degree
-  ['oud', '0:0 3:1 4:2 6:1 8:0 12:-1 14:0', -7],
-  ['qanun', '0:4 3:3 4:2 6:3 8:4~', -7],
-  ['oud', '0:2 2:3 3:4 6:5 8:4 10:3 12:2 14:1', -4],
-  ['qanun', '0:2g 3:1 4:0~', -7],
-  ['oud', '0:0 3:1 4:2 6:3 8:4 11:4 12:3 14:4', -7],
-  ['qanun', '0:5g 2:4 3:3 4:4~ 10:3 12:2 14:3', -4],
-  ['oud', '0:4 3:3 4:2 6:1 8:2 11:3 12:2 14:1', -6],
-  ['qanun', '0:2 2:1 4:0~ 12:-3 14:-1', -7],
-  ['qanun', '0:7~ 6:6 8:7 10:8 12:9~', -7],
-  ['oud', '0:7 3:6 4:5 6:4 8:5 11:4 12:3', -4],
-  ['qanun', '0:9g 3:8 4:7 6:8 8:9 10:10 12:9 14:8', -8],
-  ['oud', '0:7 4:6 6:5 8:4~', -3],
-  ['oud', '0:0 3:1 4:2 6:1 8:0 12:2 14:3', -7],
-  ['qanun', '0:4 2:5 3:4 4:3 6:2 8:4~', -4],
-  ['oud', '0:3 2:2 4:1 6:2 8:3 10:2 12:1 14:-1', -6],
-  ['qanun', '0:0~ 8:0g', -7],
-]
-// ney lines by bar: [step, degree, length in steps]
-const NEY: Record<number, [number, number, number][]> = {
-  8: [[0, 7, 12], [12, 8, 4]], 9: [[0, 7, 14]], 10: [[0, 9, 8], [8, 10, 4], [12, 9, 4]], 11: [[0, 8, 6], [6, 7, 10]], 15: [[0, 4, 8], [8, 0, 8]],
-}
-
 type Bus = { master: GainNode; rev: ConvolverNode; comp: DynamicsCompressorNode }
-type Score = { music: GainNode; gust: GainNode; loops: AudioScheduledSourceNode[]; timer: number }
+type Score = { music: GainNode; gust: GainNode; loops: AudioScheduledSourceNode[]; theme: HTMLAudioElement }
 
 let ctx: AudioContext | null = null
 let bus: Bus | null = null
@@ -182,83 +159,6 @@ function dum(t: number, v: number, to: AudioNode) {
   tone('sine', 125, t, 0.42, v, 0.004, to, 52)
   sweep(t, 0.07, 500, 180, v * 0.35, to, 'lowpass')
 }
-function tek(t: number, v: number, to: AudioNode) {
-  sweep(t, 0.09, 3400, 2600, v, to, 'bandpass', 1.6)
-  tone('triangle', 440, t, 0.05, v * 0.35, 0.002, to, 330)
-}
-
-function ney(m: number, t: number, secs: number, to: AudioNode) {
-  const c = context(), f = hz(m), g = c.createGain()
-  g.gain.setValueAtTime(0, t)
-  g.gain.linearRampToValueAtTime(0.085, t + Math.min(0.35, secs * 0.4))
-  g.gain.setValueAtTime(0.085, t + secs * 0.75)
-  g.gain.linearRampToValueAtTime(0, t + secs + 0.15)
-  g.connect(to)
-  const lfo = c.createOscillator(), depth = c.createGain()
-  lfo.frequency.value = 5.2
-  depth.gain.setValueAtTime(0, t)
-  depth.gain.linearRampToValueAtTime(f * 0.011, t + Math.min(1, secs)) // vibrato blooms late
-  lfo.connect(depth)
-  const nodes: AudioScheduledSourceNode[] = [lfo]
-  for (const [type, mult, level] of [['sine', 1, 0.8], ['triangle', 2, 0.12]] as const) {
-    const o = c.createOscillator(), a = c.createGain()
-    o.type = type
-    o.frequency.setValueAtTime(f * mult * 0.97, t)
-    o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.12) // scoop into the note
-    depth.connect(o.frequency)
-    a.gain.value = level
-    o.connect(a).connect(g)
-    nodes.push(o)
-  }
-  const breath = noise(), bp = filter('bandpass', f * 2, 6), bg = c.createGain()
-  bg.gain.value = 0.55
-  breath.connect(bp).connect(bg).connect(g)
-  nodes.push(breath)
-  for (const n of nodes) { n.start(t); n.stop(t + secs + 0.2) }
-}
-
-// Small seeded variation, so each pass differs a little but never randomly wanders.
-function seeded(a: number) {
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function scheduleBar(bar: number, pass: number, t: number, parts: { oud: AudioNode; qanun: AudioNode; drum: AudioNode; ney: AudioNode }) {
-  const rand = seeded(pass * 16 + bar + 1)
-  const [voice, phrase, bass] = FORM[bar]
-  const at = (step: number) => t + step * STEP + (step % 2 ? 0.012 : 0) // a touch of swing
-  const tokens = phrase.split(' ')
-  tokens.forEach((token, i) => {
-    const [step, rest] = token.split(':')
-    const s = Number(step), deg = parseInt(rest, 10), m = midi(deg)
-    const next = i + 1 < tokens.length ? Number(tokens[i + 1].split(':')[0]) : 16
-    const level = (s % 4 ? 0.75 : 1) * (0.9 + rand() * 0.2)
-    if (pass && s % 4 === 2 && rand() < 0.15) return // later passes breathe
-    if (rest.endsWith('g') || (pass && s === 0 && rand() < 0.3)) pluck(voice, midi(deg + 1), at(s) - 0.07, level * 0.4, parts[voice])
-    if (rest.endsWith('~')) {
-      const gap = STEP / 2, count = Math.min(16, Math.floor(((next - s) * STEP) / gap))
-      for (let k = 0; k < count; k++) pluck(voice, m, at(s) + k * gap, level * (k ? 0.34 + 0.2 * Math.sin((k / count) * Math.PI) : 0.8), parts[voice])
-    } else pluck(voice, m, at(s), level, parts[voice])
-    if (voice === 'qanun' && pass % 2 && s === 0) pluck(voice, m + 12, at(s) + 0.02, 0.25, parts.qanun)
-  })
-  pluck('oud', midi(bass), t, 0.7, parts.oud)
-  if (bar === 15) pluck('oud', midi(-14), at(8), 0.8, parts.oud)
-
-  // maqsum: dum tek . tek dum . tek .  (in eighths); the drum sits out the very first two bars
-  if (pass || bar > 1) {
-    dum(at(0), 0.5, parts.drum)
-    dum(at(8), 0.42, parts.drum)
-    for (const s of [2, 6, 12]) tek(at(s), 0.2, parts.drum)
-    for (const s of [4, 10, 14, 15]) if (rand() < (bar % 4 === 3 ? 0.75 : 0.28)) tek(at(s), 0.07, parts.drum)
-  }
-  // the ney answers from the middle section, and on every third pass also opens the tune
-  const lines = NEY[bar] ?? (pass % 3 === 2 && bar < 4 ? NEY[8 + bar] : undefined)
-  lines?.forEach(([s, deg, len]) => ney(midi(deg), at(s), len * STEP, parts.ney))
-}
 
 function startScore() {
   if (score || !enabled || !wanted) return
@@ -266,21 +166,13 @@ function startScore() {
   const music = out(1, 0, getBus().master)
   music.gain.setValueAtTime(0, t)
   music.gain.linearRampToValueAtTime(1, t + 2)
-  const parts = { oud: out(0.3, 0.22, music), qanun: out(0.17, 0.45, music), drum: out(0.3, 0.14, music), ney: out(0.7, 0.6, music) }
+  const theme = new Audio(THEME) // streamed, not decoded whole
+  theme.loop = true
+  c.createMediaElementSource(theme).connect(out(THEME_LEVEL, 0, music))
+  theme.play().catch(() => { /* cut off by a mute, or offline: the wind carries on */ })
   const loops: AudioScheduledSourceNode[] = []
   const loop = (s: AudioScheduledSourceNode) => { s.start(); loops.push(s) }
 
-  // drone on D and A, its filter slowly breathing
-  const drone = out(0.035, 0.4, music), lp = filter('lowpass', 420, 0.7)
-  lp.connect(drone)
-  for (const f of [73.42, 110]) for (const cents of [-6, 7]) {
-    const o = c.createOscillator()
-    o.type = 'sawtooth'
-    o.frequency.value = f
-    o.detune.value = cents
-    o.connect(lp)
-    loop(o)
-  }
   const lfo = (rate: number, amount: number, target: AudioParam) => {
     const o = c.createOscillator(), g = c.createGain()
     o.frequency.value = rate
@@ -288,7 +180,6 @@ function startScore() {
     o.connect(g).connect(target)
     loop(o)
   }
-  lfo(0.06, 140, lp.frequency)
 
   // desert wind, always; and the rush past the carpet, driven by flightWind
   const wind = noise(), bp = filter('bandpass', 420, 0.7)
@@ -300,17 +191,7 @@ function startScore() {
   loop(rush)
   gustLevel = -1
 
-  let next = t + 0.3, bar = 0, pass = 0
-  const tick = () => {
-    if (next < c.currentTime) next = c.currentTime + 0.05 // the tab was throttled: carry on, do not replay
-    while (next < c.currentTime + 0.2) {
-      scheduleBar(bar, pass, next, parts)
-      next += STEP * 16
-      if (++bar === FORM.length) { bar = 0; pass++ }
-    }
-  }
-  tick()
-  score = { music, gust, loops, timer: window.setInterval(tick, 60) }
+  score = { music, gust, loops, theme }
 }
 
 // Fade the master out, then stop the loops and drop every node. The next sound gets a fresh bus.
@@ -318,7 +199,6 @@ function teardown(fade: number) {
   const b = bus, s = score
   bus = null
   score = null
-  if (s) clearInterval(s.timer)
   if (!b || !ctx) return
   const t = ctx.currentTime
   b.master.gain.cancelScheduledValues(t)
@@ -326,6 +206,7 @@ function teardown(fade: number) {
   b.master.gain.linearRampToValueAtTime(0, t + fade)
   s?.loops.forEach((n) => n.stop(t + fade))
   setTimeout(() => {
+    s?.theme.pause()
     b.comp.disconnect()
     b.master.disconnect()
     if (!bus) void ctx?.suspend()
