@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { reveal } from '../lab/cinematic'
+import { leave, reveal } from '../lab/cinematic'
 import { ERAS, yearLabel } from '../lib/eras'
 import '../styles/era-placeholder.css'
 
@@ -53,6 +53,7 @@ function Skyline() {
 export default function EraPlaceholder({ era }: { era: 'retro' | 'future' }) {
   const e = ERAS[era]
   useEffect(() => { document.title = `${e.name} — Tekron 3.0`; reveal() }, [e])
+  const home = (ev: MouseEvent) => { if (!(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) { ev.preventDefault(); leave(era === 'retro' ? 'retro' : 'dystopian') } }
   return (
     <section className="ep" data-era={era} aria-labelledby="ep-name">
       {era === 'retro' ? <Sunburst /> : <Skyline />}
@@ -60,7 +61,7 @@ export default function EraPlaceholder({ era }: { era: 'retro' | 'future' }) {
         <p className="arr-year">{yearLabel(e.year)}</p>
         <h1 id="ep-name">{e.name}</h1>
         <p>{e.blurb}. This sector is still being built.</p>
-        <Link to="/" className="btn btn-solid">← Return to Time Lab</Link>
+        <Link to="/" className="btn btn-solid" onClick={home}>← Return to Time Lab</Link>
       </div>
     </section>
   )
