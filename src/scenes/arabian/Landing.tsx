@@ -3,7 +3,10 @@ import { useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import Ship from '../../lab/Ship'
 import { noiseTex, time } from './atmosphere'
-import { PARKED, ship, sky, tale } from './tale'
+import { WASH_CUT, WASH_PEAK } from './descent'
+import { MAP_GLSL, terrainMap } from './sand'
+import { HEADING, PARKED, SHIP_SCALE, ship, sky, tale } from './tale'
+import { axis, CENTER, getTerrainHeight } from './terrain'
 
 // The tear in the sky the starship falls out of: spiral arms of white gold around a blinding throat.
 function SkyPortal() {
@@ -51,7 +54,7 @@ void main(){
   return <primitive object={mesh} />
 }
 
-// The jets push a ring of sand across the plateau as the ship sets down.
+// The take-off jets push a ring of sand across the plateau.
 function SandRing() {
   const mesh = useMemo(() => {
     const N = 170, q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry()
@@ -97,12 +100,137 @@ void main(){
   return <primitive object={mesh} />
 }
 
+// Landing: sheets of blown sand race outward along the floor from under the hull. Knee to waist high and thin, so the
+// ship stands clear of them the whole way down.
+function SandWash() {
+  const mesh = useMemo(() => {
+    const N = 420, q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry()
+    g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv'))
+    const r = new Float32Array(N * 4)
+    for (let i = 0; i < r.length; i++) r[i] = Math.random()
+    g.setAttribute('aRnd', new THREE.InstancedBufferAttribute(r, 4))
+    g.instanceCount = N
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uT: { value: -1 }, uNoise: { value: noiseTex }, uTerrain: terrainMap, uC: { value: PARKED }, uColor: { value: new THREE.Color('#d4b084') } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+attribute vec4 aRnd; uniform float uT; uniform vec3 uC; varying vec2 vUv; varying float vA, vS;
+${MAP_GLSL}
+void main(){
+  // every sheet is reborn at the contact circle for as long as the jets blow
+  float life = 0.75 + aRnd.z * 0.35, n = floor(uT / life + aRnd.y), birth = (n - aRnd.y) * life, age = uT - birth, l = clamp(age / life, 0.0, 1.0);
+  float blow = birth < 0.0 ? 0.0 : smoothstep(0.0, ${WASH_PEAK.toFixed(2)}, birth) * step(birth, ${WASH_CUT.toFixed(2)});
+  float s = fract(aRnd.w + n * 0.618), ang = (aRnd.x + n * 0.382) * 6.28318;
+  vec2 dir = vec2(cos(ang), sin(ang));
+  float R = 2.2 + (9.0 + s * 7.0) * age;
+  float len = 1.4 + l * 3.4, h = 0.35 + l * (0.6 + 0.5 * s);
+  vec2 c = uC.xz + dir * (R + position.x * len);
+  float y = textureLod(uTerrain, terrainUv(c), 0.0).r + 0.15 + (position.y + 0.5) * h;
+  // stands upright and turns its broad side to the eye
+  vec2 eye = normalize(cameraPosition.xz - uC.xz - dir * R), side = vec2(-dir.y, dir.x);
+  c += side * position.y * h * 0.5 + vec2(-eye.y, eye.x) * position.x * len * 0.5;
+  vUv = uv; vS = s;
+  vA = blow * smoothstep(0.0, 0.1, l) * (1.0 - l * l) * (1.0 - smoothstep(9.0, 18.0, length(c - uC.xz)));
+  gl_Position = projectionMatrix * viewMatrix * vec4(c.x, y, c.y, 1.0);
+}`,
+      fragmentShader: /* glsl */ `
+uniform sampler2D uNoise; uniform vec3 uColor; varying vec2 vUv; varying float vA, vS;
+void main(){
+  vec2 p = vUv * 2.0 - 1.0;
+  float n = texture2D(uNoise, vec2(vUv.x * 0.7, vUv.y * 0.35) + vS * 7.0).r * 0.65 + texture2D(uNoise, vec2(vUv.x * 1.9, vUv.y * 0.8) - vS * 3.0).g * 0.35;
+  float a = smoothstep(1.0, 0.1, length(p) + (n - 0.5) * 0.8) * smoothstep(0.25, 0.55, n) * vA * 0.24;
+  gl_FragColor = vec4(uColor * vec3(1.25, 0.98, 0.78) * (0.95 + 0.5 * n), a); // the same sand, in this low sun
+}`,
+    }))
+    m.frustumCulled = false
+    m.renderOrder = 4
+    return m
+  }, [])
+  useFrame(() => {
+    ;(mesh.material as THREE.ShaderMaterial).uniforms.uT.value = tale.wash
+    mesh.visible = tale.warm || tale.wash >= 0
+  })
+  useLayoutEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose() }, [mesh])
+  return <primitive object={mesh} />
+}
+
+// What the hull does to the sand below it: the belly jets' pool of light, and the contact shadow that gathers as the gap
+// closes and stays under the parked ship. The patch reuses the dune mesh's own vertices, so it lies exactly on it.
+function Ground() {
+  const mesh = useMemo(() => {
+    const near = (c: number, lo: number, hi: number) => axis(c).filter((v) => v > lo && v < hi)
+    const xs = near(CENTER.x, PARKED.x - 20, PARKED.x + 20), zs = near(CENTER.z, PARKED.z - 30, PARKED.z + 20), w = xs.length
+    const pos: number[] = [], idx: number[] = []
+    zs.forEach((z, j) => xs.forEach((x, i) => {
+      pos.push(x, getTerrainHeight(x, z), z)
+      const a = j * w + i
+      if (i < w - 1 && j < zs.length - 1) idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1)
+    }))
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setIndex(idx)
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: time, uNoise: { value: noiseTex }, uShip: { value: ship.position }, uNose: { value: new THREE.Vector2(HEADING.x, HEADING.z) }, uGap: { value: 0 }, uJet: { value: 0 } },
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+uniform float uTime, uGap, uJet; uniform vec3 uShip; uniform vec2 uNose; uniform sampler2D uNoise; varying vec3 vP;
+void main(){
+  vec2 d = vP.xz - uShip.xz, q = vec2(dot(d, vec2(-uNose.y, uNose.x)), dot(d, uNose)); // across, along the hull
+  float r = length(d), near = 1.0 - smoothstep(0.0, 6.0, uGap);
+  float hull = smoothstep(1.0, 0.0, length(q / vec2(12.0, 11.0))), belly = smoothstep(1.0, 0.45, length(q / vec2(5.0, 7.6)));
+  float shade = near * near * (hull * 0.55 + belly * 0.42);
+  float R = 4.4 + uGap * 0.5;
+  float n = texture2D(uNoise, d * 0.11 - normalize(d + 1e-4) * uTime * 0.9).r;
+  float rip = texture2D(uNoise, vP.xz * 0.9).g; // the sand's grain catches the light
+  float pool = (smoothstep(R * 1.3, R * 0.9, r + (n - 0.5) * 1.4) * 0.22 + exp(-r * r / (R * R * 0.3))) * uJet / (1.0 + uGap * 0.07);
+  gl_FragColor = vec4(vec3(1.5, 0.98, 0.5) * pool * (0.45 + 0.6 * n + 0.6 * rip), shade * (1.0 - 0.6 * min(uJet, 1.0)));
+}`,
+    }))
+    m.renderOrder = 1
+    return m
+  }, [])
+  useFrame(() => {
+    const u = (mesh.material as THREE.ShaderMaterial).uniforms
+    u.uGap.value = Math.max(0, ship.position.y - PARKED.y)
+    u.uJet.value = tale.jets
+  })
+  useLayoutEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose() }, [mesh])
+  return <primitive object={mesh} />
+}
+
+// Belly jets: four short plumes of hot air under the pods, more shimmer than flame.
+const JETS: [number, number, number][] = [[-0.81, 0.3, 1.2], [0.81, 0.3, 1.2], [-0.81, 0.3, -0.6], [0.81, 0.3, -0.6]] // ship space
+const PLUME = new THREE.CylinderGeometry(0.13, 0.4, 2.4, 24, 12, true).translate(0, -1.2, 0)
+function BellyJets() {
+  const mat = useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uNoise: { value: noiseTex }, uJet: { value: 0 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: /* glsl */ `
+uniform float uTime, uJet; uniform sampler2D uNoise; varying vec2 vUv; varying vec3 vN, vV;
+void main(){
+  float n = texture2D(uNoise, vec2(vUv.x * 2.0, vUv.y * 0.5 + uTime * 2.6)).r;
+  float body = pow(abs(dot(normalize(vN), normalize(vV))), 2.0), fall = pow(clamp(vUv.y, 0.0, 1.0), 1.8); // 1 at the nozzle
+  float a = body * fall * smoothstep(1.0, 0.93, vUv.y) * (0.45 + 0.9 * n) * uJet * 0.62;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.9, 0.72), fall) * a * 1.3, a);
+}`,
+  }), [])
+  const g = useMemo(() => new THREE.Group(), [])
+  useFrame(() => { mat.uniforms.uJet.value = tale.jets; g.visible = tale.warm || tale.jets > 0.003 })
+  useLayoutEffect(() => () => mat.dispose(), [mat])
+  return <primitive object={g}>{JETS.map((p, i) => <mesh key={i} position={p} geometry={PLUME} material={mat} />)}</primitive>
+}
+
 export default function Landing() {
   return (
     <>
       <SkyPortal />
       <SandRing />
-      <primitive object={ship} scale={1.75}><Ship desert /></primitive>
+      <SandWash />
+      <Ground />
+      <primitive object={ship} scale={SHIP_SCALE}><Ship desert /><BellyJets /></primitive>
     </>
   )
 }
