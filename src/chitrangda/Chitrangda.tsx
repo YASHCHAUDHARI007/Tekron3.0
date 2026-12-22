@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GREETING, QUICK_PROMPTS } from './knowledge'
 import { reducedMotion } from '../lab/rig'
 import { sfx } from '../lib/sound'
+import { setFaviconState } from '../lib/favicon'
 import { askChitrangda, type ChatMessage } from './service'
 import { useApp, type ChatMode } from '../store/useApp'
 import { zoom } from '../lab/cinematic'
@@ -67,6 +68,7 @@ function Stage({ onClose }: { onClose: () => void }) {
   const [log, setLog] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
   const [speaking, setSpeaking] = useState(false)
+  useEffect(() => setFaviconState({ speaking }), [speaking]) // the tab icon pulses while she talks
   const [said, setSaid] = useState('') // full reply for screen readers; the typewriter itself stays silent
   const [draft, setDraft] = useState('')
   const end = useRef<HTMLDivElement>(null)
