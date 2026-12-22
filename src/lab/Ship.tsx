@@ -4,19 +4,10 @@ import { Component, useLayoutEffect, useMemo, useRef, type ReactNode } from 'rea
 import * as THREE from 'three'
 import { useApp } from '../store/useApp'
 import { LIVERIES } from '../config/shipLiveries'
+import { SHIP } from '../config/shipModel'
 import { applyLivery, liveryUniforms, markings } from './livery'
 import { HOVER, rig } from './rig'
-
-const URL = '/models/stealth_starship.glb'
-const LENGTH = 7.4 // largest horizontal dimension in scene units: a hero prop
-// Engine bell centres on the normalised hull (raycast from the rendered model, mirrored); specific to this GLB.
-const NOZZLES: [number, number, number][] = [
-  [-0.36, 1.65, 3.66], [0.36, 1.65, 3.66], [-1.1, 1.3, 3.05], [1.1, 1.3, 3.05], [-1.38, 0.58, 2.93], [1.38, 0.58, 2.93],
-]
-// Inner bell radius per nozzle, from a vertex slice just inside each exit plane: main pair, mid pair, outboard pair.
-const BELL = [0.16, 0.16, 0.115, 0.115, 0.095, 0.095]
-const RECESS = 0.12 // plumes start this far inside the bell, so the fire comes out of the metal
-const NOSE_YAW = -Math.PI / 2 // the model flies along its local -X; this turns the nose onto -Z (toward the portal)
+import { slot, tintSlots, type Slot } from './slotLivery'
 
 // Any model that fails to load hides itself and raises the on-screen reload notice.
 export class ModelBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
@@ -33,28 +24,37 @@ export class ModelBoundary extends Component<{ name: string; children: ReactNode
   }
 }
 
-// Normalise any GLB: nose to -Z, centred on X/Z, bottom resting on y=0, largest span = LENGTH.
+// Normalise any GLB: nose to -Z, centred on X/Z, bottom resting on y=0, largest span = SHIP.span.
 function useShip() {
-  const { scene } = useGLTF(URL)
+  const { scene } = useGLTF(SHIP.url)
   return useMemo(() => {
     const model = scene.clone(true)
-    model.rotation.y = NOSE_YAW
+    model.rotation.y = SHIP.yaw
     const wrap = new THREE.Group().add(model)
     const box = new THREE.Box3().setFromObject(wrap)
     const size = box.getSize(new THREE.Vector3())
-    const scale = LENGTH / Math.max(size.x, size.z)
+    const scale = SHIP.span / Math.max(size.x, size.z)
     const c = box.getCenter(new THREE.Vector3())
     model.position.set(-c.x, -box.min.y, -c.z).multiplyScalar(scale)
     model.scale.setScalar(scale)
     const owned: THREE.Material[] = []
-    const marks: THREE.Mesh[] = []
     const livery = liveryUniforms()
     const hull: THREE.MeshPhysicalMaterial[] = []
+    const slots: Slot[] = []
+    const meshes: THREE.Mesh[] = []
     wrap.updateMatrixWorld(true) // wrap sits at the origin, so world here is body space
     model.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh) return
       const src = mesh.material as THREE.MeshStandardMaterial
+      meshes.push(mesh)
+      if (SHIP.paint === 'slots') {
+        const s = slot(src)
+        slots.push(s)
+        mesh.material = s.mat
+        owned.push(s.mat)
+        return
+      }
       // physical for the armour liveries' clearcoat; the shader scales clearcoat by uMode, so obsidian renders as before
       const mat = new THREE.MeshPhysicalMaterial({
         map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap,
@@ -65,10 +65,10 @@ function useShip() {
       hull.push(mat)
       mesh.material = mat
       owned.push(mat)
-      marks.push(...markings(mesh))
     })
+    const marks = markings(meshes, SHIP)
     for (const m of marks) owned.push(m.material as THREE.Material)
-    return { model, owned, marks, livery, hull, dims: size.multiplyScalar(scale) }
+    return { model, owned, marks, livery, hull, slots, dims: size.multiplyScalar(scale) }
   }, [scene])
 }
 
@@ -117,14 +117,14 @@ void main(){
     float diamonds = pow(max(0.0, sin(along * 22.0 - uTime * 35.0)), 4.0); // Mach shock nodes
     float throat = exp(-along * 6.0);
     k = pow(1.0 - along, 2.2) * face * (0.35 + throat * 1.2 + diamonds * 0.9 * min(thr, 1.5));
-    col = vec3(3.8, 4.1, 4.8) * k * (0.25 + thr * 0.55);
+    col = vec3(4.2) * k * (0.25 + thr * 0.55);
   } else {
     float face = pow(clamp(vFace, 0.0, 1.0), 1.3);
     float n = fbm3(vec3(cos(vTheta) * 2.2, sin(vTheta) * 2.2, along * 7.0 - uTime * 24.0) + vSeed);
     float eroded = smoothstep(0.28, 0.85, n + 0.28 * (1.0 - along)); // breaks into tongues toward the tail
     k = eroded * pow(1.0 - along, 1.4) * face;
     float ion = clamp(smoothstep(0.08, 0.6, along) + (1.0 - face) * 0.6, 0.0, 1.0);
-    col = mix(vec3(2.4), vec3(0.75, 0.88, 1.0) * 1.3, ion) * k * (0.15 + thr * 0.5); // white core -> #BFE0FF fringe
+    col = vec3(mix(2.4, 1.2, ion) * k * (0.15 + thr * 0.5)); // white core, thinner white fringe
   }
   col *= 1.0 + uPuff * 2.5;
   gl_FragColor = vec4(col, clamp(k, 0.0, 1.0));
@@ -139,7 +139,7 @@ void main(){
   float lip = smoothstep(0.62, 0.85, r) * smoothstep(1.0, 0.88, r);
   float breath = 0.85 + 0.15 * sin(uTime * 3.1) + 0.06 * sin(uTime * 31.0);
   float k = (disc + lip * 0.8) * breath * (0.9 + min(uThr, 2.6) * 1.4);
-  gl_FragColor = vec4(vec3(3.2, 3.4, 3.9) * k, clamp(k, 0.0, 1.0));
+  gl_FragColor = vec4(vec3(3.5) * k, clamp(k, 0.0, 1.0));
 }`
 const bellVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
 
@@ -172,7 +172,7 @@ function Needles({ nozzles }: { nozzles: [number, number, number][] }) {
     for (let i = 0; i < n; i++) {
       const k = Math.floor(i / per), e = nozzles[k]
       const r = [Math.random(), Math.random(), Math.random()]
-      const ja = Math.random() * Math.PI * 2, jr = Math.sqrt(Math.random()) * BELL[k] * 0.7
+      const ja = Math.random() * Math.PI * 2, jr = Math.sqrt(Math.random()) * SHIP.bell[k] * 0.7
       for (let v = 0; v < 4; v++) {
         anchor.set([e[0] + Math.cos(ja) * jr, e[1] + Math.sin(ja) * jr, e[2] + 0.05], (i * 4 + v) * 3)
         rnd.set(r, (i * 4 + v) * 3)
@@ -216,9 +216,8 @@ uniform float uGain; varying float vAlong; varying float vX;
 void main(){
   float a = pow(1.0 - clamp(vAlong, 0.0, 1.0), 1.6) * pow(1.0 - min(abs(vX), 1.0), 2.0) * smoothstep(0.0, 0.06, vAlong);
   a = clamp(a * uGain, 0.0, 1.0);
-  gl_FragColor = vec4(vec3(0.93, 0.95, 1.0) * a * 1.6, a);
+  gl_FragColor = vec4(vec3(0.95) * a * 1.6, a);
 }`
-const WAKES: [number, number, number][] = [[-1.38, 0.58, 3.1], [1.38, 0.58, 3.1]]
 const STRIP = new THREE.PlaneGeometry(1, 1, 1, 48)
 
 function Wakes() {
@@ -234,7 +233,7 @@ function Wakes() {
       m.uniforms.uGain.value = rig.warp * Math.max(0, rig.throttle - 0.3) * (0.3 + rig.speed * 0.5)
     }
   })
-  return <>{WAKES.map((p, i) => mats.map((m, j) => <mesh key={`${i}-${j}`} position={p} geometry={STRIP} material={m} frustumCulled={false} />))}</>
+  return <>{SHIP.wakes.map((p, i) => mats.map((m, j) => <mesh key={`${i}-${j}`} position={p} geometry={STRIP} material={m} frustumCulled={false} />))}</>
 }
 
 const flameMat = (core: boolean, len: number) => new THREE.ShaderMaterial({
@@ -242,8 +241,6 @@ const flameMat = (core: boolean, len: number) => new THREE.ShaderMaterial({
   blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   uniforms: { uTime: { value: 0 }, uThr: { value: 0.12 }, uLen: { value: len }, uCore: { value: core ? 1 : 0 }, uPuff: { value: 0 }, uStretch: { value: 1 } },
 })
-// Position lights on the measured wingtips and the dorsal engine block.
-const NAV: [number, number, number][] = [[-3.56, 0.22, 1.72], [3.56, 0.22, 1.72], [0, 2.0, 2.75]]
 const NAV_DOT = new THREE.SphereGeometry(0.028, 10, 8)
 const V = new THREE.Vector3()
 const navMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false })
@@ -317,13 +314,14 @@ function Starship({ desert = false }: { desert?: boolean }) {
       m.envMapIntensity = 1 + 1.8 * u.uMode.value
       m.normalScale.setScalar(1 + 0.2 * u.uMode.value)
     }
+    tintSlots(ship.slots, u, s.scene.environment)
     tint.current!.intensity = 3.2 * u.uMode.value
-    const show = 1 - rig.warp // showcase lights belong to the hangar; the tunnel has its own hull lights
+    const show = (1 - rig.warp) * SHIP.wash // showcase lights belong to the hangar; the tunnel has its own hull lights
     if (key.current && rim.current) { key.current.intensity = 70 * show; rim.current.intensity = 45 * show }
     navMat.color.setScalar(3 + 1.5 * Math.max(0, Math.sin(t * 2.2)) ** 8) // slow anti-collision pulse
     const thr = rig.throttle + rig.puff * 1.5
     const flicker = 0.85 + 0.15 * Math.sin(t * 194.8) * Math.sin(t * 106.8) // 31 Hz x 17 Hz thrust flicker on the pad
-    rear.current!.intensity = (4 + thr * 45 * breath * flicker) * alive
+    rear.current!.intensity = (4 + thr * 45 * breath * flicker) * alive * SHIP.wash
     under.current!.intensity = (2 + thr * 24 * breath * flicker) * alive // white-silver wash on the deck at lift-off
     if (!pool.current) return
     pool.current.visible = rig.warp < 0.5
@@ -337,18 +335,18 @@ function Starship({ desert = false }: { desert?: boolean }) {
         <primitive object={ship.model} />
         {ship.marks.map((m, i) => <primitive key={i} object={m} />)}
         {/* aerospace position lights: wingtips and dorsal, tiny optical points */}
-        {NAV.map((p, i) => <mesh key={i} position={p} geometry={NAV_DOT} material={navMat} />)}
-        {NOZZLES.map((p, i) => (
+        {SHIP.nav.map((p, i) => <mesh key={i} position={p} geometry={NAV_DOT} material={navMat} />)}
+        {SHIP.nozzles.map((p, i) => (
           <group key={i} position={p}>
-            {/* glow disc on the bell face; plumes rooted RECESS inside it, unit tube +Y turned onto +Z and scaled to the bell */}
-            <mesh position-z={0.012} scale={BELL[i] * 1.1} geometry={DISC} material={bell} />
+            {/* glow disc on the bell face; plumes rooted SHIP.recess inside it, unit tube +Y turned onto +Z and scaled to the bell */}
+            <mesh position-z={SHIP.disc.z} scale={SHIP.bell[i] * SHIP.disc.scale} geometry={DISC} material={bell} />
             {flames.map((m, j) => (
-              <mesh key={j} position-z={-RECESS} rotation-x={Math.PI / 2} scale={[BELL[i], 1, BELL[i]]} geometry={TUBE} material={m} frustumCulled={false} />
+              <mesh key={j} position-z={-SHIP.recess} rotation-x={Math.PI / 2} scale={[SHIP.bell[i], 1, SHIP.bell[i]]} geometry={TUBE} material={m} frustumCulled={false} />
             ))}
           </group>
         ))}
       </group>
-      <Needles nozzles={NOZZLES} />
+      <Needles nozzles={SHIP.nozzles} />
       <Wakes />
       {/* ship showcase rig: cool key raking the foreground wing from above-front, silver rim along the upper ridge */}
       {!desert && <>
@@ -357,14 +355,14 @@ function Starship({ desert = false }: { desert?: boolean }) {
       <primitive object={keyAim} position={[1.6, 0.5, 1.2]} />
       <primitive object={rimAim} position={[0.6, 1.4, 0.4]} />
       </>}
-      <pointLight ref={rear} position={[0, dims.y * 0.5, dims.z / 2 + 0.6]} color="#cfdcff" distance={12} decay={2} />
-      <pointLight ref={under} position={[0, -0.2, 0]} color="#e4ebff" distance={6} decay={2} />
+      <pointLight ref={rear} position={[0, dims.y * 0.5, dims.z / 2 + 0.6]} color="#ffffff" distance={12} decay={2} />
+      <pointLight ref={under} position={[0, -0.2, 0]} color="#ffffff" distance={6} decay={2} />
       {/* livery under-glow: its colour follows the armour livery, 0 on obsidian */}
       <pointLight ref={tint} position={[0, 0.35, 0]} intensity={0} distance={6.5} decay={2} />
       {/* hover-light pool on the deck under the chassis */}
       {!desert && <mesh ref={pool} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[dims.x * 0.42, 48]} />
-        <meshBasicMaterial color="#dfe8ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} alphaMap={poolTex} fog={false} />
+        <meshBasicMaterial color="#ffffff" transparent depthWrite={false} blending={THREE.AdditiveBlending} alphaMap={poolTex} fog={false} />
       </mesh>}
     </group>
   )
@@ -384,10 +382,10 @@ const poolTex = (() => {
 
 export default function Ship({ desert }: { desert?: boolean }) {
   return (
-    <ModelBoundary name={URL}>
+    <ModelBoundary name={SHIP.url}>
       <Starship desert={desert} />
     </ModelBoundary>
   )
 }
 
-useGLTF.preload(URL)
+useGLTF.preload(SHIP.url)

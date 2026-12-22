@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { ShipModel } from '../config/shipModel'
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
 
 // Aerospace livery for stealth_starship.glb, painted in the shader from body-space position: the GLB is one mesh with
@@ -208,16 +209,18 @@ const decalMat = (map: THREE.Texture) => new THREE.MeshStandardMaterial({
 
 // Projects a marking onto the hull at the surface found from `from` along `dir`, its text running along `run`. Up is
 // normal x run, so it reads the right way round from the hub camera on the ship's right (+x) side; never mirrored.
-function mark(mesh: THREE.Mesh, from: THREE.Vector3, dir: THREE.Vector3, run: THREE.Vector3, size: THREE.Vector3, map: THREE.Texture) {
-  const hit = new THREE.Raycaster(from, dir.normalize()).intersectObject(mesh, false)[0]
-  if (!hit?.face) return null
-  const n = hit.face.normal.clone().transformDirection(mesh.matrixWorld)
+function mark(meshes: THREE.Mesh[], from: THREE.Vector3, dir: THREE.Vector3, run: THREE.Vector3, size: THREE.Vector3, map: THREE.Texture) {
+  const hit = new THREE.Raycaster(from, dir.normalize()).intersectObjects(meshes, false)[0]
+  if (!hit?.face) return []
+  const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
   const t = run.clone().projectOnPlane(n).normalize()
   const b = new THREE.Vector3().crossVectors(n, t)
   const rot = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(t, b, n))
-  const m = new THREE.Mesh(facing(new DecalGeometry(mesh, hit.point, rot, size), n), decalMat(map))
-  m.renderOrder = 1
-  return m
+  const mat = decalMat(map)
+  // a hull split by material needs the marking cut from every part it crosses
+  return meshes.map((mesh) => facing(new DecalGeometry(mesh, hit.point, rot, size), n))
+    .filter((g) => g.getAttribute('position').count > 0)
+    .map((g) => { const m = new THREE.Mesh(g, mat); m.renderOrder = 1; return m })
 }
 
 // Keep only triangles facing the projector, so a marking can never print mirrored onto a far surface.
@@ -240,15 +243,14 @@ function facing(g: THREE.BufferGeometry, n: THREE.Vector3) {
 }
 
 // Built while the model sits at the body origin, so the decal geometry lands in body space and rides the hull.
-export function markings(mesh: THREE.Mesh) {
-  mesh.updateWorldMatrix(true, false)
-  const out: THREE.Mesh[] = []
+export function markings(meshes: THREE.Mesh[], { marks: at, flankPlate }: ShipModel) {
   const wing = stencil([{ text: 'TEKRON', size: 150, y: 112, track: 26 }, { text: 'TK-3.0  //  03', size: 34, y: 212, track: 14 }], 1024, 260, true)
-  const flank = stencil([{ text: 'TEKRON // 3.0', size: 64, y: 64, track: 12 }], 1024, 128)
-  // wing: a gunmetal plate on the flat aft skin of the right wing (a crease runs ahead of it), reading tail to nose
-  const a = mark(mesh, new THREE.Vector3(2.55, 4, 2.12), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1.08, 0.27, 1.1), wing)
-  // flank: along the right side of the forebody, tail to nose
-  const b = mark(mesh, new THREE.Vector3(5, 1.05, -1.55), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1.3, 0.16, 0.32), flank)
-  for (const m of [a, b]) if (m) out.push(m)
-  return out
+  const flank = stencil([{ text: 'TEKRON // 3.0', size: 64, y: 64, track: 12 }], 1024, 128, flankPlate)
+  const v = (p: [number, number, number]) => new THREE.Vector3(...p)
+  return [
+    // wing: a gunmetal plate on the flat skin of the right wing, reading tail to nose
+    ...at.wing.flatMap((w) => mark(meshes, v(w.from), v([0, -1, 0]), v([0, 0, -1]), v(w.size), wing)),
+    // flank: along the right side of the forebody, tail to nose
+    ...at.flank.flatMap((f) => mark(meshes, v(f.from), v([-1, 0, 0]), v([0, 0, -1]), v(f.size), flank)),
+  ]
 }
