@@ -9,7 +9,7 @@ import { actions, useArabian } from './stage'
 import { LAMP_REST, carpet, cloth, genie, lamp, magic, makeSparks, metric, ripple, spout, tale } from './tale'
 import { getTerrainHeight } from './terrain'
 
-const form = { value: 0 }, unroll = { value: 0 }, wave = { value: new THREE.Vector2(1, 0) }
+const unroll = { value: 0 }, wave = { value: new THREE.Vector2(1, 0) }
 
 // ---- lamp ----
 function Lamp() {
@@ -168,64 +168,6 @@ void main(){
   return <primitive object={mesh} />
 }
 
-// ---- genie: woven out of the smoke through a burning edge, his tail always half vapour ----
-const DISSOLVE = {
-  vertexHead: 'uniform float uForm; varying vec3 vLP;',
-  vertex: /* glsl */ `
-  vLP = position;
-  float tl = 1.0 - smoothstep(0.0, 1.9, position.y);
-  transformed.x += (sin(uTime * 1.9 + position.y * 2.6) * 0.13 + sin(uTime * 3.1 + position.y * 5.0) * 0.04) * tl;
-  transformed.z += cos(uTime * 1.5 + position.y * 2.1) * 0.10 * tl;
-  transformed += normal * 0.006 * sin(uTime * 1.6) * smoothstep(1.9, 2.6, position.y);`,
-  fragmentHead: 'uniform float uForm; varying vec3 vLP; float gEdge;',
-  color: /* glsl */ `
-  float dn = texture2D(uNoise, vLP.xy * 0.42 + uTime * 0.015).r * 0.55 + texture2D(uNoise, vLP.zy * 0.9 - uTime * 0.03).g * 0.45;
-  float th = uForm * 1.75 - vLP.y * 0.17 - dn * 0.62 + 0.02;
-  if (th < 0.0) discard;
-  float tailN = texture2D(uNoise, vec2((vLP.x + vLP.z) * 1.1, vLP.y * 0.38 - uTime * 0.09)).r;
-  float tailT = 0.46 + smoothstep(0.0, 0.85, vLP.y) * 0.6; // torn lengthways into strands, never sliced level
-  if (tailN > tailT) discard;
-  gEdge = smoothstep(0.075, 0.0, th) * step(uForm, 0.985) + smoothstep(0.16, 0.0, tailT - tailN) * 0.35;`,
-  end: /* glsl */ `
-  float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.5);
-  outgoingLight += vec3(0.10, 0.62, 0.62) * fr * 0.4 + vec3(0.25, 2.6, 2.4) * gEdge + vec3(0.02, 0.10, 0.11) * smoothstep(1.6, 0.2, vLP.y);`,
-}
-const NECK = new THREE.Vector3(0, 3.18, 0), turned = new THREE.Vector3()
-function Genie() {
-  const { scene } = useGLTF('/models/arabian/genie.glb')
-  const { root, head, owned } = useMemo(() => {
-    const root = new THREE.Group(), head = new THREE.Group(), owned: { dispose(): void }[] = []
-    root.add(head)
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const src = m.material as THREE.MeshStandardMaterial, mat = src.clone()
-      desertMaterial(mat, { key: 'genie', uniforms: { uForm: form }, ...DISSOLVE })
-      const mesh = new THREE.Mesh(metric(m, scene), mat)
-      mesh.name = o.name
-      const tint = mesh.geometry.getAttribute('color')
-      if (src.name === 'genie_skin' && tint) { // only red is occlusion here; the other channels are a mask
-        const ao = new Float32Array(tint.count * 3)
-        for (let i = 0; i < tint.count; i++) ao.fill(tint.getX(i), i * 3, i * 3 + 3)
-        mesh.geometry.setAttribute('color', new THREE.BufferAttribute(ao, 3))
-      }
-      mesh.frustumCulled = false
-      owned.push(mesh.geometry, mat)
-      ;(o.parent?.name === 'head' ? head : root).add(mesh)
-    })
-    return { root, head, owned }
-  }, [scene])
-  useLayoutEffect(() => () => owned.forEach((o) => o.dispose()), [owned])
-  useFrame(({ clock }) => {
-    form.value = tale.warm ? 1 : tale.form
-    genie.visible = tale.form > 0.001 || tale.warm
-    const t = clock.elapsedTime, talk = useArabian.getState().speaking ? 1 : 0.35
-    head.rotation.set((Math.sin(t * 1.7) * 0.035 + Math.sin(t * 2.9) * 0.02) * talk + 0.05, Math.sin(t * 0.6) * 0.1, Math.sin(t * 0.9) * 0.025 * talk)
-    head.position.copy(NECK).sub(turned.copy(NECK).applyEuler(head.rotation)) // the head meshes are modelled in body space
-  })
-  return <primitive object={genie}><primitive object={root} /></primitive>
-}
-
 // ---- carpet ----
 const CLOTH = {
   vertexHead: 'uniform float uUnroll; uniform vec2 uWave;',
@@ -301,10 +243,9 @@ export default function Relics() {
       <Mound />
       <FocusRing />
       <Optional name="oil_lamp.glb"><Lamp /></Optional>
-      <Optional name="genie.glb"><Genie /></Optional>
       <Optional name="flying_carpet.glb"><Carpet /></Optional>
       <Smoke n={46} at={spout} amount={() => tale.wisp} span={0.55} radius={0.07} size={0.13} swirl={7} rate={0.34} />
-      <Smoke n={150} at={genie.position} amount={() => tale.vortex} span={4.4} radius={1.25} size={1.5} swirl={6} rate={0.3} />
+      <Smoke n={150} at={genie} amount={() => tale.vortex} span={4.4} radius={1.25} size={1.5} swirl={6} rate={0.3} />
       <primitive object={sparks} />
       <pointLight ref={light} color="#ffb45e" distance={16} decay={1.7} intensity={0} />
     </>

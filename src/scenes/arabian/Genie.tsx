@@ -1,22 +1,47 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { GENIE_GREETING, GENIE_QUICK } from '../../data/genieKnowledge'
+import { AnimatePresence } from 'framer-motion'
+import { useEffect, useRef } from 'react'
+import { Stage, type Guide } from '../../chitrangda/Chitrangda'
 import { ARABIAN_EVENTS } from '../../data/arabianEvents'
-import { askGenie } from '../../services/genieService'
-import type { ChatMessage } from '../../chitrangda/service'
+import { GENIE_QUICK, GENIE_REPLAY, genieBriefing, genieGreeting } from '../../data/genieKnowledge'
 import { reducedMotion } from '../../lab/rig'
+import { firstName } from '../../services/authService'
+import { askGenie } from '../../services/genieService'
 import { useApp } from '../../store/useApp'
 import { actions, useArabian } from './stage'
 import '../../styles/arabian.css'
 
-const PORTRAIT = '/images/genie/portrait.webp'
-const FLIGHT_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight']
+const SPRITE = '/images/genie-sprite.png'
+new Image().src = SPRITE // in the cache before he is called
+const close = () => useArabian.setState({ open: false })
+
+const CHAT: Guide = {
+  name: 'THE GENIE', person: 'the Genie', skin: 'ar-genie', tag: 'DJINN // 0850 ERA GUIDE',
+  figure: { src: SPRITE, width: 161, height: 262 },
+  placeholder: 'Ask about palaces, the carpet…', prompts: [...GENIE_QUICK, GENIE_REPLAY], pinned: true,
+  greet: (user) => genieGreeting(user && firstName(user)),
+  ask: askGenie,
+  command: (q) => {
+    if (/\breplay\b/i.test(q)) { actions.replay(); return 'done' }
+    if (/\bteleport\b/i.test(q)) return ARABIAN_EVENTS.map((e) => ({ label: e.palace, run: () => { actions.teleport(e.id); close() } }))
+    return null
+  },
+  cancelled: 'As you wish. Ask me anything about this era or Tekron 3.0.',
+  back: 'BACK TO THE CARPET',
+}
+// Fresh from the lamp: he welcomes the traveller, hands over the carpet, and stays until it is mounted.
+const BRIEFING: Guide = {
+  ...CHAT, skin: 'ar-genie ar-emerge', prompts: GENIE_QUICK.slice(0, 2), command: undefined, delay: 1150,
+  greet: (user) => genieBriefing(user && firstName(user)),
+  greeted: () => useArabian.setState({ granted: true }),
+  // an arc into the launcher's corner: .ar-emerge puts the transform origin at the launcher's centre
+  exit: reducedMotion() ? { opacity: 0 } : { scale: 0.1, y: [0, -90, 0], opacity: [1, 1, 0], filter: ['brightness(1)', 'brightness(2.4)'], transition: { duration: 0.95, ease: [0.5, 0, 0.6, 1], y: { duration: 0.95, ease: ['easeOut', 'easeIn'] }, opacity: { duration: 0.95, times: [0, 0.8, 1] } } },
+  cta: { label: 'Mount flying carpet', run: () => actions.dialogueDone() },
+}
 
 function Ring() {
   return (
     <svg viewBox="0 0 74 74" aria-hidden focusable="false">
       <circle cx="37" cy="37" r="35.5" strokeWidth="1.2" />
-      <circle cx="37" cy="37" r="31.5" strokeWidth="0.4" />
       <g className="dial">
         {Array.from({ length: 48 }, (_, i) => {
           const a = (i / 48) * Math.PI * 2, r0 = i % 6 ? 33.5 : 31.5
@@ -27,146 +52,36 @@ function Ring() {
   )
 }
 
-// Stands in until the portrait loads, and if it never does.
-function Lamp() {
-  return (
-    <svg className="ar-lamp" viewBox="0 0 40 40" aria-hidden focusable="false">
-      <path d="M8 23c0-4 4-6 10-6s9 2 11 4l8-4c-1 5-4 9-9 10-2 3-6 4-10 4s-8-2-9-4c-3 0-5-2-5-4 0-3 3-4 5-2M15 17c0-2 2-3 3-3s3 1 3 3M18 14v-3M12 34h13" />
-    </svg>
-  )
-}
-
-function Drawer({ log, setLog, onClose }: { log: ChatMessage[]; setLog: (l: ChatMessage[]) => void; onClose: (refocus: boolean) => void }) {
-  const last = log[log.length - 1]
-  const [typed, setTyped] = useState(() => (last?.role === 'assistant' ? last.content.length : 0))
-  const [busy, setBusy] = useState(false)
-  const [picking, setPicking] = useState(false)
-  const [draft, setDraft] = useState('')
-  const input = useRef<HTMLInputElement>(null)
-  const end = useRef<HTMLDivElement>(null)
-  const alive = useRef(true)
-  const typing = last?.role === 'assistant' && typed < last.content.length && !reducedMotion()
-
-  useEffect(() => {
-    alive.current = true
-    FLIGHT_KEYS.forEach((k) => actions.key(k, false)) // nothing stays held while the keyboard belongs to the chat
-    input.current?.focus()
-    if (!log.length) setLog([{ role: 'assistant', content: GENIE_GREETING }])
-    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') onClose(true) }
-    window.addEventListener('keydown', onKey)
-    return () => { alive.current = false; window.removeEventListener('keydown', onKey) }
-  }, [])
-
-  useEffect(() => {
-    if (!typing) return
-    const ch = last.content[typed - 1] ?? ''
-    const t = setTimeout(() => setTyped(typed + 1), /[.?!]/.test(ch) ? 160 : ch === ',' ? 80 : 18)
-    return () => clearTimeout(t)
-  }, [typing, typed, last])
-
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [log, typed, busy, picking])
-
-  async function send(text: string) {
-    const q = text.trim()
-    if (!q || busy) return
-    const history: ChatMessage[] = [...log, { role: 'user', content: q }]
-    setLog(history)
-    setDraft('')
-    setPicking(false)
-    setBusy(true)
-    const [answer] = await Promise.all([askGenie(q, history), new Promise((r) => setTimeout(r, 350))])
-    if (!alive.current) return
-    setBusy(false)
-    setTyped(0)
-    setLog([...history, { role: 'assistant', content: answer }])
-    setPicking(q === GENIE_QUICK[2])
-  }
-  const submit = (e: FormEvent) => { e.preventDefault(); void send(draft) }
-  const jump = (id: (typeof ARABIAN_EVENTS)[number]['id']) => { actions.teleport(id); onClose(false) }
-  // the flight controls listen on window: nothing typed or pressed in here may reach them
-  const hold = (e: KeyboardEvent) => {
-    e.stopPropagation()
-    if (e.type === 'keydown' && e.key === 'Escape') onClose(true)
-  }
-
-  return (
-    <motion.section
-      role="dialog" aria-label="Chat with the Genie" className="chit-console ar-drawer" onKeyDown={hold} onKeyUp={hold}
-      initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10, transition: { duration: 0.18 } }}
-      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <header className="chit-head">
-        <div className="flex-1">
-          <p className="chit-name">THE GENIE</p>
-          <p className="chit-status">Keeper of the lamp</p>
-        </div>
-        <button type="button" className="chit-close" aria-label="Close chat" onClick={() => onClose(true)}>
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" /></svg>
-        </button>
-      </header>
-      <div className="chit-log">
-        {log.map((m, i) => {
-          if (m.role === 'user') return <p key={i} className="msg msg-me">{m.content}</p>
-          const live = typing && i === log.length - 1
-          return (
-            <p key={i} className={`msg msg-bot ${live ? 'is-live' : ''}`} aria-hidden={live || undefined}
-              onClick={live ? () => setTyped(m.content.length) : undefined} title={live ? 'Click to show the full reply' : undefined}>
-              {live ? m.content.slice(0, typed) : m.content}
-            </p>
-          )
-        })}
-        {busy && <p className="msg msg-bot typing" aria-label="The Genie is thinking"><i /><i /><i /></p>}
-        <div ref={end} />
-      </div>
-      <p className="sr-only" aria-live="polite">{last?.role === 'assistant' ? last.content : ''}</p>
-      {picking && !typing ? (
-        <div className="chips" role="group" aria-label="Choose a palace">
-          {ARABIAN_EVENTS.map((e) => <button key={e.id} type="button" className="chip" onClick={() => jump(e.id)}>{e.palace}</button>)}
-        </div>
-      ) : (
-        <div className="chips">
-          {GENIE_QUICK.map((q) => <button key={q} type="button" className="chip" onClick={() => void send(q)}>{q}</button>)}
-          <button type="button" className="chip" onClick={() => { actions.replay(); onClose(false) }}>Replay Lamp Ritual</button>
-        </div>
-      )}
-      <form className="chit-form" onSubmit={submit} noValidate>
-        <label htmlFor="genie-input" className="sr-only">Message the Genie</label>
-        <input id="genie-input" ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask about palaces, the carpet…" autoComplete="off" maxLength={300} />
-        <button type="submit" className="chit-send" disabled={busy || !draft.trim()}>SEND</button>
-      </form>
-    </motion.section>
-  )
-}
-
 export default function GenieAssistant() {
   const docked = useArabian((s) => s.docked)
   const open = useArabian((s) => s.open)
-  const chat = useApp((s) => s.chat)
-  const leaving = useArabian((s) => s.leaving)
-  const [log, setLog] = useState<ChatMessage[]>([])
-  const [art, setArt] = useState<'loading' | 'ok' | 'missing'>('loading')
+  const briefing = useArabian((s) => s.speaking)
+  const flying = useArabian((s) => s.stage === 'flight' && !s.leaving)
   const fab = useRef<HTMLButtonElement>(null)
-  const set = (v: boolean) => useArabian.setState({ open: v })
 
-  useEffect(() => { if (chat) set(false) }, [chat]) // Chitrangda's console takes the same corner
-  if (!docked || chat) return null
+  // once he is out of the lamp he also runs LOGIN and REGISTER here; before that Chitrangda still does
+  useEffect(() => useApp.subscribe((s, p) => {
+    const { docked, speaking, leaving } = useArabian.getState()
+    if (s.chat && !p.chat && (docked || speaking) && !leaving) { useApp.getState().set({ chat: false }); if (!speaking) useArabian.setState({ open: true }) }
+    if (s.profile && !p.profile) close()
+  }), [])
 
-  const close = (refocus: boolean) => {
-    set(false)
-    requestAnimationFrame(() => (refocus ? fab.current?.focus() : (document.activeElement as HTMLElement | null)?.blur()))
-  }
   return (
     <>
-      <AnimatePresence>{open && <Drawer log={log} setLog={setLog} onClose={close} />}</AnimatePresence>
-      <div className="chit-wrap ar-fab-wrap fixed bottom-4 right-4 sm:bottom-7 sm:right-7" data-hidden={open || undefined} data-leaving={leaving || undefined} inert={open || leaving}>
-        <button ref={fab} type="button" className="chit-fab ar-fab" aria-expanded={open} aria-label="Talk to the Genie" onClick={() => set(true)}>
-          {art !== 'ok' && <Lamp />}
-          {art !== 'missing' && <img src={PORTRAIT} alt="" width={60} height={60} style={{ opacity: art === 'ok' ? 1 : 0 }} onLoad={() => setArt('ok')} onError={() => setArt('missing')} />}
-          <Ring />
-          <span className="online" aria-hidden />
-        </button>
-        <span className="chit-tip" aria-hidden>Talk to the Genie</span>
-      </div>
+      <AnimatePresence>
+        {briefing && <Stage key="briefing" guide={BRIEFING} onClose={() => actions.dialogueDone()} />}
+        {open && docked && <Stage key="chat" guide={CHAT} onClose={() => { close(); useApp.getState().set({ chatMode: 'chat' }); requestAnimationFrame(() => fab.current?.focus()) }} />}
+      </AnimatePresence>
+      {docked && (
+        <div className="chit-wrap ar-fab-wrap fixed bottom-4 right-4 sm:bottom-7 sm:right-7" data-hidden={open || undefined} data-leaving={!flying || undefined} inert={open || !flying}>
+          <button ref={fab} type="button" className="chit-fab ar-fab" aria-expanded={open} aria-label="Talk to the Genie" onClick={() => useArabian.setState({ open: true })}>
+            <img src="/images/genie-avatar.png" alt="" width={60} height={60} />
+            <Ring />
+            <span className="online" aria-hidden />
+          </button>
+          <span className="chit-tip" aria-hidden>Talk to the Genie</span>
+        </div>
+      )}
     </>
   )
 }

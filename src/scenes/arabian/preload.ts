@@ -6,6 +6,6 @@ import { loadTerrain } from './Desert'
 export default function preload() {
   void import('../ArabianNightsScene')
   void loadTerrain().catch(() => {}) // the page asks again and reports it
-  for (const n of ['oil_lamp', 'genie', 'flying_carpet', 'desert_props']) useGLTF.preload(`/models/arabian/${n}.glb`)
+  for (const n of ['oil_lamp', 'flying_carpet', 'desert_props']) useGLTF.preload(`/models/arabian/${n}.glb`)
   for (const e of ARABIAN_EVENTS) useGLTF.preload(e.model)
 }

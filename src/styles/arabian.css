@@ -1,5 +1,5 @@
 /* Arabian Nights HUD: the lab's obsidian instrument glass, edged with hammered gold in place of silver. */
-.ar-hud, .ar-fab-wrap, .ar-drawer {
+.ar-hud, .ar-fab-wrap, .ar-genie {
   --gold: #d8b16a; --gold-hi: #f6dfa8; --gold-lo: #7d5a28;
   /* uneven stops read as hand-beaten metal */
   --hammer: linear-gradient(94deg, #7d5a28, #f6dfa8 9%, #a37c3c 17%, #d8b16a 29%, #8a6630 41%, #fff0c4 52%, #9a743a 63%, #e3bf79 78%, #7d5a28 88%, #cda45c);
@@ -41,16 +41,6 @@
 .ar-ring-track { fill: rgba(5, 4, 8, 0.78) !important; stroke: rgba(246, 223, 168, 0.22); stroke-width: 5; }
 .ar-ring-fill { stroke: url(#ar-gold); stroke-width: 5; transition: stroke-dashoffset 120ms linear; filter: drop-shadow(0 0 5px rgba(246, 223, 168, 0.55)); }
 .ar-ring span { position: relative; font: 700 1.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: #fff; }
-
-/* the Genie speaks */
-.ar-talk { width: min(620px, calc(100% - 24px)); }
-.ar-talk-box { width: 100%; padding: 0 22px 18px; text-align: left; cursor: pointer; }
-.ar-plate { display: flex; align-items: center; gap: 12px; padding: 14px 0 12px; font: 800 1.05rem/1 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-hi); }
-.ar-plate::after { content: ''; flex: 1; height: 1px; background: var(--hammer); opacity: 0.8; }
-.ar-line { display: grid; font-size: 1.08rem; line-height: 1.55; color: #fbf7ee; }
-.ar-line > span { grid-area: 1 / 1; }
-.ar-ghost { visibility: hidden; }
-.ar-next { display: flex; margin: 14px 0 0 auto; --edge: rgba(216, 177, 106, 0.85); }
 
 /* compass */
 .ar-compass { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 0; right: 0; margin-inline: auto; width: min(360px, calc(100% - 24px)); height: 52px; container-type: inline-size; overflow: hidden;
@@ -107,22 +97,60 @@
   .ar-low { bottom: 40px; }
   .ar-gate-stack { bottom: 100px; } /* above the hold keys and the genie's corner */
   .ar-event { font-size: 1.6rem; }
-  .ar-line { font-size: 1rem; }
 }
 @media (max-height: 520px) { .ar-summary { display: none; } .ar-legend dl { display: none; } }
 
-/* the Genie's launcher and console: Chitrangda's parts, re-metalled */
+/* the Genie: Chitrangda's stage and launcher, re-metalled */
 .ar-fab-wrap { z-index: 45; }
-.ar-fab-wrap .ar-fab { display: grid; place-items: center; background: radial-gradient(circle at 40% 30%, #221a14, #07060a 70%); box-shadow: 0 0 18px rgba(216, 177, 106, 0.35); }
-.ar-fab-wrap .ar-fab img { position: absolute; inset: 0; image-rendering: auto; }
-.ar-fab-wrap .ar-fab svg:not(.ar-lamp) circle, .ar-fab-wrap .ar-fab svg line { stroke: var(--gold); }
-.ar-fab-wrap .ar-fab .ar-lamp { position: static; width: 36px; height: 36px; fill: none; stroke: var(--gold-hi); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.ar-fab-wrap .online { background: var(--gold-hi); }
-.chit-console.ar-drawer { right: 28px; z-index: 45; border-color: rgba(216, 177, 106, 0.55); }
-.chit-console.ar-drawer::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 2px; background: var(--hammer); }
-.ar-drawer .chit-name { color: var(--gold-hi); }
-.ar-drawer .msg-bot { border-left-color: var(--gold); }
-@media (max-width: 760px) { .chit-console.ar-drawer { right: 12px; } }
+.ar-fab-wrap .ar-fab { border: 1.5px solid rgba(235, 194, 107, 0.72); background: #07060a; box-shadow: 0 0 18px rgba(216, 177, 106, 0.35); }
+.ar-fab-wrap .ar-fab img { image-rendering: crisp-edges; image-rendering: pixelated; }
+.ar-fab-wrap .ar-fab svg circle, .ar-fab-wrap .ar-fab svg line { stroke: var(--gold); }
+.ar-fab-wrap .online { background: #5fe3d6; }
+.ar-fab-wrap .online::after { background: linear-gradient(135deg, #5fe3d6, var(--gold-hi)); }
+.ar-hud[data-chat] .ar-gate-stack { visibility: hidden; } /* his console stands there */
+
+.chit-figure.ar-genie { aspect-ratio: 161 / 262; bottom: 14px; }
+.ar-genie .chit-body { filter: drop-shadow(0 0 14px rgba(64, 214, 208, 0.34)) drop-shadow(-10px 14px 26px rgba(0, 0, 0, 0.8)); }
+.ar-genie .chit-rim { background: radial-gradient(closest-side, rgba(255, 214, 138, 0.26), transparent); }
+/* the glow under his tail breathes by opacity alone, so nothing repaints */
+.ar-genie .chit-floor { left: 2%; right: 2%; bottom: -30px; height: 34%; box-shadow: none;
+  background: radial-gradient(closest-side, rgba(70, 224, 214, 0.42), rgba(235, 194, 107, 0.2) 55%, transparent); animation: ar-aura 3.2s ease-in-out infinite; }
+@keyframes ar-aura { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+.ar-genie .chit-breathe { transform-origin: 50% 60%; animation: ar-float 3.2s ease-in-out infinite; }
+@keyframes ar-float { 0%, 100% { transform: translateY(7px) rotate(-1.2deg); } 50% { transform: translateY(-7px) rotate(1.2deg); } }
+.ar-genie.is-speaking .chit-nod { animation: ar-voice 0.86s ease-in-out infinite; }
+@keyframes ar-voice { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.022); } 70% { transform: scale(1.008); } }
+
+.chit-console.ar-genie { border-color: rgba(235, 194, 107, 0.35); }
+.chit-console.ar-genie::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 2px; background: var(--hammer); }
+.ar-genie :is(.chip, .chit-send, .chit-close, .chit-eye, .msg-me, .chit-cta) { --edge: rgba(235, 194, 107, 0.35); }
+.ar-genie :is(.chip, .chit-send, .chit-close, .chit-eye, .chit-cta):is(:hover, :focus-visible) { --edge: var(--gold-hi); }
+.ar-genie .chit-tag { margin-bottom: 7px; font: 600 10.5px/1 var(--font-display); letter-spacing: 0.2em; color: #7fe0d8; }
+.ar-genie .chit-name { color: var(--gold-hi); }
+.ar-genie .chit-dot { background: #5fe3d6; box-shadow: 0 0 8px rgba(95, 227, 214, 0.8); }
+.ar-genie .chit-wave i { background: linear-gradient(#5fe3d6, var(--gold-hi)); }
+.ar-genie .msg-bot { border-left-color: var(--gold); }
+.ar-genie .chit-cta { margin: 0 18px 14px; }
+
+/* the launcher's centre, seen from the figure's box */
+.chit-figure.ar-emerge { transform-origin: calc(100% - 36px) calc(100% - 44px); }
+/* out of the lamp: up through the smoke in a flare of light */
+.ar-emerge .chit-sway { animation: ar-emerge 1.35s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: 50% 100%; }
+@keyframes ar-emerge { from { opacity: 0; scale: 0.35; translate: 0 24%; } 35% { opacity: 1; } to { scale: 1; translate: 0 0; } }
+.chit-figure.ar-emerge::after { content: ''; position: absolute; inset: -12% -30%; border-radius: 50%; mix-blend-mode: screen; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(226, 255, 250, 0.95), rgba(70, 224, 214, 0.6) 32%, rgba(235, 194, 107, 0.28) 62%, transparent); animation: ar-flare 1.5s ease-out both; }
+@keyframes ar-flare { 0% { opacity: 0; scale: 0.2; } 28% { opacity: 1; scale: 0.8; } 100% { opacity: 0; scale: 1.25; } }
+
+@media (max-width: 760px) {
+  .chit-figure.ar-genie { bottom: 34vh; mask-image: none; } /* a mask would cut his glow off square */
+  .chit-figure.ar-emerge { transform-origin: calc(50% + 50vw - 46px) calc(100% + 34vh - 46px); }
+  .chit-scrim ~ .chit-console.ar-genie .chit-log { max-height: 20vh; }
+  .ar-hud[data-chat] :is(.ar-hold, .ar-legend, .ar-compass) { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ar-genie :is(.chit-floor, .chit-breathe), .ar-genie.is-speaking .chit-nod, .ar-emerge .chit-sway { animation: none; }
+  .chit-figure.ar-emerge::after { display: none; }
+}
 .ar-tools .auth-slot { position: static; }
 
 /* floating labels over the palaces, moved by the scene every frame */

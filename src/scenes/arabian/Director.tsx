@@ -37,7 +37,7 @@ const LOW = v(-4, getTerrainHeight(-4, 28) + 2.2, 28) // the arrival's tripod
 const GOLD = [2.6, 1.5, 0.5] as const, TEAL = [0.4, 2.2, 2.1] as const, SAND = [0.86, 0.5, 0.27] as const
 const SEAT = v(0, 1.08, 1.2) // the traveller's eye, seated at the back of the carpet
 const HOVER = v(0, FLOOR + 0.72, -2.95) // where the carpet unrolls
-const GENIE_AT = v(0.2, FLOOR + 0.55, -5.2)
+const GENIE_AT = v(0.2, FLOOR + 0.55, -5.2) // x is set to stand behind his sprite on this screen
 const MIN_CLEAR = 2.2, CEILING = 105, CRUISE = 17, BOOST = 38, BOUNDS = 395
 
 const clampPitch = (p: number) => Math.min(0.62, Math.max(-0.75, p))
@@ -55,7 +55,7 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
   const calm = useMemo(reducedMotion, [])
   const s = useRef({
     keys: new Set<string>(), down: false, touch: false, moved: 0, px: 0, py: 0, ptrX: 0, ptrY: 0,
-    vel: v(), roll: 0, tiltF: 0, yaw: 0, yawRate: 0, from: v(), fromQ: new THREE.Quaternion(), holdR: false, lastRub: 0, cues: 0, trail: 0, parX: 0, parY: 0, known, fromYaw: 0, fromPitch: 0, near: true, look: v(), lookV: v(),
+    vel: v(), roll: 0, tiltF: 0, yaw: 0, yawRate: 0, from: v(), fromQ: new THREE.Quaternion(), holdR: false, lastRub: 0, cues: 0, trail: 0, parX: 0, parY: 0, gift: 0, known, fromYaw: 0, fromPitch: 0, near: true, look: v(), lookV: v(),
   }).current
 
   const go = (stage: Stage) => {
@@ -72,7 +72,6 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
     mound.value = known ? -1 : 1; carpetAt.value.set(0, -100, 0, 0)
     rig.yaw = 0; rig.throttle = 1.5
     resetDescent(); s.look.copy(PORTAL); s.lookV.set(0, 0, 0)
-    genie.scale.setScalar(1)
     if (known && !warped) useArabian.setState({ stage: 'flight', docked: true, welcome: true })
     Object.assign(flight, { x: HOVER.x, y: HOVER.y, z: HOVER.z, yaw: 0, pitch: -0.1, speed: 0, boost: 0 })
     const stage = () => useArabian.getState().stage
@@ -105,9 +104,9 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       arabianAudio.genieWhoosh()
       underVeil(() => {
         Object.assign(tale, FRESH)
-        mound.value = 1; carpetAt.value.set(0, -100, 0, 0); genie.scale.setScalar(1)
+        mound.value = 1; carpetAt.value.set(0, -100, 0, 0);
         s.known = false; s.keys.clear()
-        useArabian.setState({ docked: false, open: false, gate: null, aboard: false, rub: 0, speaking: false, welcome: false })
+        useArabian.setState({ docked: false, open: false, gate: null, aboard: false, rub: 0, speaking: false, granted: false, welcome: false })
         go('buried')
       })
     }
@@ -193,8 +192,16 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       a.copy(lamp.position).add(b.set(rnd(0.16), rnd(0.07), 0.06 + rnd(0.05)))
       emit(a, dx * 0.004 + rnd(0.15), 0.12 + Math.random() * 0.25, rnd(0.12), { life: 0.9 + Math.random() * 0.9, size: 0.006 + Math.random() * 0.009, color: GOLD, glow: 1 })
     }
-    if (tale.heat >= 1) { useArabian.setState({ rub: 1 }); go('genie') }
+    if (tale.heat >= 1) { useArabian.setState({ rub: 1 }); s.gift = 0; besideSprite(); go('genie') }
     else if (performance.now() - s.lastRub > 50) { s.lastRub = performance.now(); useArabian.setState({ rub: tale.heat }) }
+  }
+
+  // The smoke rises where the sprite will stand (.chit-figure: right edge, or centred on a phone).
+  function besideSprite() {
+    const { width: w, height: h } = size, wide = w > 760
+    const tall = Math.min(Math.max(440, Math.min(h * 0.74, 760)), h - 110)
+    const x = wide ? ((w - 22 - (tall * 161) / 262 / 2) / w) * 2 - 1 : 0
+    GENIE_AT.x = x * Math.tan((62 * DEG) / 2) * (w / h) * (cam.position.z - GENIE_AT.z)
   }
 
   const cue = (n: number, at: number, f: () => void) => { if (s.cues === n && tale.t >= at) { s.cues++; f() } }
@@ -281,12 +288,23 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
       parkShip()
       const out = stage === 'mount'
       cam.position.copy(EYE); cam.position.y += breathe
-      const tilt = out ? THREE.MathUtils.lerp(0.13, -0.1, step(0.1, 1.5, t)) : THREE.MathUtils.lerp(-0.07, 0.13, step(0.2, 1.8, t))
+      // the gift: once he has said so (or the traveller cannot wait), the carpet unrolls at their feet
+      if (st.granted || out) {
+        if (s.gift === 0) arabianAudio.carpetWhoosh()
+        s.gift += dt
+        tale.unroll = calm ? 1 : step(0.05, 1.25, s.gift)
+        ripple.amp = 0.5 + 0.5 * step(0.8, 1.8, s.gift); ripple.speed = 0.15
+        carpet.position.copy(HOVER); carpet.position.y += Math.sin(now * 1.4) * 0.03
+        carpet.quaternion.identity()
+        if (tale.unroll > 0.9) carpetAt.value.set(carpet.position.x, carpet.position.y, carpet.position.z, 0)
+        if (s.gift < 1.4) for (let i = 0; i < 5; i++) emit(a.set(rnd(1.1), FLOOR + 0.78, HOVER.z + THREE.MathUtils.lerp(1.8, -1.8, tale.unroll) + rnd(0.15)), rnd(0.7), 0.4 + Math.random() * 1.2, -0.5 + rnd(0.5), { life: 0.6 + Math.random() * 0.9, size: 0.012 + Math.random() * 0.022, color: GOLD, glow: 1 })
+      }
+      const tilt = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.07, 0.08, out ? 1 : step(0.2, 1.8, t)), -0.1, step(0.1, 1.5, s.gift))
       cam.quaternion.copy(face(tilt + lookY, lookX))
       fov(62, damp(3, dt))
       mound.value = 0.22
       if (!out) {
-        cue(0, 0, () => arabianAudio.genieWhoosh())
+        cue(0, 0, () => arabianAudio.genieWhoosh()); cue(1, 1.2, () => arabianAudio.registerChime())
         // the lamp sinks to one side so nothing blocks the genie
         held(a, 0, -0.1, -0.78); held(b, -0.72, -0.33, -1.05); lamp.position.lerpVectors(a, b, step(0.1, 1.4, t))
         q1.setFromEuler(e1.set(0.1, 0.3 + step(0.1, 1.4, t) * 0.5, Math.sin(now * 0.9) * 0.03)).premultiply(cam.quaternion)
@@ -295,32 +313,21 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
         tale.wisp = 0.85 * (1 - step(2.2, 4, t))
         tale.vortex = step(0.1, 0.9, t) * (1 - step(1.9, 3.6, t) * 0.88)
         tale.form = step(0.9, 2.9, t)
-        genie.position.copy(GENIE_AT); genie.position.y += Math.sin(now * 1.15) * 0.09
-        genie.rotation.set(0, Math.sin(now * 0.5) * 0.07 + 0.05, 0)
-        genie.scale.setScalar(0.72 + 0.28 * step(0.7, 2.6, t))
+        genie.copy(GENIE_AT)
         if (t < 2.8) for (let i = 0; i < 3; i++) { // threads of light from the lamp into the column
           const l = Math.random(); a.lerpVectors(spout, c.copy(GENIE_AT).setY(FLOOR + 1.2 + Math.random() * 2.4), l); a.y += Math.sin(l * Math.PI) * 0.35
           emit(a, rnd(0.4), rnd(0.4), -1.2, { life: 0.5 + Math.random() * 0.8, size: 0.01 + l * 0.045, color: Math.random() < 0.5 ? TEAL : GOLD, glow: 1 })
         }
         tale.glow = 7 * step(0, 0.5, t) * (1 - 0.4 * step(1.8, 3.2, t))
-        if (t > 3.05 && !st.speaking) useArabian.setState({ speaking: true })
+        if (t > 1.1 && !st.speaking) useArabian.setState({ speaking: true }) // out of the thick of the smoke
       } else {
-        // carpet unrolls, the genie streams away to the corner of the eye, the traveller steps on
-        cue(0, 0.05, () => arabianAudio.carpetWhoosh())
-        tale.unroll = calm ? 1 : step(0.05, 1.25, t)
-        ripple.amp = 0.5 + 0.5 * step(0.8, 1.8, t); ripple.speed = 0.15
-        carpet.position.copy(HOVER); carpet.position.y += Math.sin(now * 1.4) * 0.03
-        carpet.quaternion.identity()
-        if (tale.unroll > 0.9) carpetAt.value.set(carpet.position.x, carpet.position.y, carpet.position.z, 0)
-        if (t < 1.4) for (let i = 0; i < 5; i++) emit(a.set(rnd(1.1), FLOOR + 0.78, HOVER.z + THREE.MathUtils.lerp(1.8, -1.8, tale.unroll) + rnd(0.15)), rnd(0.7), 0.4 + Math.random() * 1.2, -0.5 + rnd(0.5), { life: 0.6 + Math.random() * 0.9, size: 0.012 + Math.random() * 0.022, color: GOLD, glow: 1 })
-        const fly = step(0.9, 2.5, t)
-        held(b, 1.25, -0.62, -1.7)
-        genie.position.lerpVectors(a.copy(GENIE_AT), b, fly); genie.position.y += Math.sin(fly * Math.PI) * 0.9
-        genie.position.x += Math.sin(fly * Math.PI * 2) * 0.7
-        genie.scale.setScalar(Math.max(0.02, 1 - fly * 0.97)); genie.rotation.y = fly * 5
-        tale.form = 1 - step(1.3, 2.4, t); tale.vortex = 0.14 * (1 - step(0.4, 1.2, t))
-        if (fly > 0.02 && fly < 0.995) for (let i = 0; i < 6; i++) emit(a.copy(genie.position).add(b.set(rnd(0.5), Math.random() * 3, rnd(0.4)).multiplyScalar(genie.scale.x)), rnd(0.3), rnd(0.3), rnd(0.3), { life: 0.7 + Math.random() * 0.8, size: 0.012 + 0.04 * genie.scale.x, color: Math.random() < 0.65 ? TEAL : GOLD, glow: 1 })
-        if (t > 2.35 && !st.docked) useArabian.setState({ docked: true })
+        // the genie streams away to the corner of the eye, the traveller steps on
+        const fly = step(0, 0.9, t) // with the sprite's own shrink into the launcher (Stage's exit, .ar-emerge)
+        held(b, 0.92 * 1.7 * Math.tan((cam.fov * DEG) / 2) * cam.aspect, -0.86 * 1.7 * Math.tan((cam.fov * DEG) / 2), -1.7)
+        genie.lerpVectors(a.copy(GENIE_AT).setY(FLOOR + 1.9), b, fly); genie.y += Math.sin(fly * Math.PI) * 0.9
+        tale.form = 1 - step(0.6, 1.6, t); tale.vortex = 0.12 * (1 - step(0, 0.5, t))
+        if (fly > 0.02 && fly < 0.995) for (let i = 0; i < 8; i++) emit(a.copy(genie).add(b.set(rnd(0.5), rnd(1.1), rnd(0.4)).multiplyScalar(1 - 0.93 * fly)), rnd(0.3), rnd(0.3), rnd(0.3), { life: 0.7 + Math.random() * 0.8, size: 0.012 + 0.04 * (1 - fly), color: Math.random() < 0.65 ? TEAL : GOLD, glow: 1 })
+        if (t > 0.85 && !st.docked) useArabian.setState({ docked: true })
         tale.glow = 3 * (1 - step(1, 2.4, t)) + 1.2
         // step aboard
         const on = step(2.0, 3.7, t)
@@ -491,7 +498,7 @@ export default function Director({ known, warped }: { known: boolean; warped: bo
     const f = frame.current++
     if (s.known) boardCarpet(0); else restLamp()
     parkShip()
-    genie.position.copy(GENIE_AT); carpet.position.copy(HOVER)
+    genie.copy(GENIE_AT); carpet.position.copy(HOVER)
     cam.position.copy(EYE).setY(EYE.y + 3)
     cam.quaternion.copy(face(f % 2 ? 0.1 : -0.12, -(f === 8 ? 3 : f) * (Math.PI / 4)))
     portalClip.on = f === 8; portalClip.plane.constant = 1e4 // a second look at the ship, as the portal will cut it

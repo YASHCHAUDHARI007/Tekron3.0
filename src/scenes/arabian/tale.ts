@@ -12,7 +12,7 @@ export const tale = {
   heat: 0, // lamp warmth from rubbing, 0..1
   wisp: 0, // smoke curling from the spout
   vortex: 0, // the genie's smoke column
-  form: 0, // genie materialised, 0..1
+  form: 0, // genie out of the lamp, 0..1: cools the magic light
   unroll: 0, // carpet unrolled, 0..1
   spin: 0, // rub direction, tilts the lamp
   glow: 0, // magic light intensity
@@ -34,7 +34,7 @@ export const SHIP_SCALE = 1.75
 
 export const ship = new THREE.Object3D()
 export const lamp = new THREE.Object3D()
-export const genie = new THREE.Object3D()
+export const genie = new THREE.Vector3() // foot of his smoke column, then the head of his trail; he himself is a sprite in the DOM
 export const carpet = new THREE.Object3D()
 export const magic = new THREE.Vector3() // where the magic light sits
 export const spout = new THREE.Vector3() // world position of the lamp's spout tip

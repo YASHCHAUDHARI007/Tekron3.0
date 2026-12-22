@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ARABIAN_EVENTS, type ArabianEvent } from '../../data/arabianEvents'
 import { arabianAudio } from '../../lib/arabianAudio'
-import { reducedMotion } from '../../lab/rig'
 import { useAuth } from '../../services/AuthContext'
 import { firstName } from '../../services/authService'
 import AuthButton from '../../ui/AuthButton'
@@ -50,61 +49,6 @@ function Rub() {
         <span className="ar-fine">Drag back and forth across it, or hold <kbd className="ar-key">R</kbd></span>
         <span className="ar-coarse">Swipe back and forth across it</span>
       </p>
-    </motion.div>
-  )
-}
-
-function Dialogue() {
-  const { user } = useAuth()
-  const lines = [
-    `Greetings, ${user ? firstName(user) : 'traveler'}! Welcome to 0850, the Arabian Nights era of Tekron 3.0.`,
-    'Three event palaces wait across the dunes. Find a gate and you find a challenge.',
-    'Take this flying carpet and explore. I will be close by if you need me.',
-  ]
-  const [line, setLine] = useState(0)
-  const [typed, setTyped] = useState(0)
-  const text = lines[line]
-  const done = typed >= text.length || reducedMotion()
-  const finished = useRef(false)
-  const button = useRef<HTMLButtonElement>(null)
-
-  function advance() {
-    if (!done) setTyped(text.length)
-    else if (line < lines.length - 1) { setLine(line + 1); setTyped(0) }
-    else if (!finished.current) { finished.current = true; actions.dialogueDone() }
-  }
-
-  useEffect(() => {
-    if (done) return
-    const ch = text[typed - 1] ?? ''
-    const t = setTimeout(() => setTyped(typed + 1), /[.?!]/.test(ch) ? 170 : ch === ',' ? 90 : 22)
-    return () => clearTimeout(t)
-  }, [done, typed, text])
-
-  useEffect(() => { button.current?.focus({ preventScroll: true }) }, [])
-  // Enter and Space work from anywhere; on a focused control the browser already turns them into a click.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || (e.key !== 'Enter' && e.key !== ' ') || (e.target as Element).closest?.('button, a, input, textarea, dialog')) return
-      e.preventDefault()
-      advance()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
-  return (
-    <motion.div className="ar-low ar-talk" {...rise}>
-      <div className="ar-panel ar-talk-box" role="group" aria-label="The Genie speaks" onClick={advance}>
-        <p className="ar-plate">The Genie</p>
-        {/* the longest line reserves the height, so the box never jumps while typing */}
-        <p className="ar-line" aria-hidden>
-          <span className="ar-ghost">{lines.reduce((a, b) => (b.length > a.length ? b : a))}</span>
-          <span>{done ? text : text.slice(0, typed)}</span>
-        </p>
-        <p className="sr-only" aria-live="polite">{text}</p>
-        <button ref={button} type="button" className="btn ar-next">{line < lines.length - 1 ? 'Continue' : 'Step onto the carpet'}</button>
-      </div>
     </motion.div>
   )
 }
@@ -283,7 +227,7 @@ function Welcome() {
 
 export default function ArabianHud() {
   const stage = useArabian((s) => s.stage)
-  const speaking = useArabian((s) => s.speaking)
+  const chatting = useArabian((s) => s.open || s.speaking)
   const banner = useArabian((s) => !!s.gate || s.aboard)
   const leaving = useArabian((s) => s.leaving)
   // a plain click plays the take-off; a new-tab click is still a link
@@ -291,7 +235,7 @@ export default function ArabianHud() {
   return (
     <>
     {leaving && <div className="ar-hud"><Skip top /></div>}
-    <div className="ar-hud" data-leaving={leaving || undefined} inert={leaving}>
+    <div className="ar-hud" data-leaving={leaving || undefined} data-chat={chatting || undefined} inert={leaving}>
       {stage === 'arrival' ? <Skip /> : (
         <>
           <Link to="/" className="btn ar-back" onClick={home}>← Time Lab</Link>
@@ -308,7 +252,6 @@ export default function ArabianHud() {
           </motion.div>
         )}
         {stage === 'rub' && <Rub />}
-        {stage === 'genie' && speaking && <Dialogue />}
       </AnimatePresence>
       {stage === 'flight' && (
         <>
