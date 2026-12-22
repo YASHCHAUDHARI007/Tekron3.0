@@ -1,0 +1,405 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import gsap from 'gsap'
+import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { ARABIAN_EVENTS, GATE_RANGE, type PalaceId } from '../../data/arabianEvents'
+import { arabianAudio } from '../../lib/arabianAudio'
+import { reducedMotion, resetRig, rig } from '../../lab/rig'
+import { useApp } from '../../store/useApp'
+import { solidTop } from './obstacles'
+import { gates } from './Palaces'
+import { carpetAt, mound } from './sand'
+import { actions, flight, resetArabian, useArabian, type Stage } from './stage'
+import { EYE, FLOOR, LAMP_REST, PARKED, PORTAL, carpet, clearSparks, damp, emit, genie, lamp, magic, ripple, ship, spout, step, tale, veil } from './tale'
+import { CENTER, getTerrainHeight } from './terrain'
+
+const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+const UP = v(0, 1, 0), DEG = Math.PI / 180
+const m4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ')
+const a = v(), b = v(), c = v()
+
+// ---- arrival timing (seconds) ----
+const EMERGE = 0.95, TOUCH = 4.75, GLIDE = 5.5, LANDED = 7.9
+const PATH = new THREE.CatmullRomCurve3([v(-20, 91, -146), PORTAL.clone(), v(-34, 71, -84), v(-27, 42, -45), v(-6, 19, -17), v(8, 6.5, 0), v(PARKED.x, PARKED.y + 1.3, PARKED.z - 2.2), PARKED.clone()], false, 'centripetal')
+const LOW = v(-5, FLOOR + 1.05, 21.5)
+
+const GOLD = [2.6, 1.5, 0.5] as const, TEAL = [0.4, 2.2, 2.1] as const, SAND = [0.86, 0.5, 0.27] as const
+const SEAT = v(0, 1.08, 1.2) // the traveller's eye, seated at the back of the carpet
+const HOVER = v(0, FLOOR + 0.72, -2.95) // where the carpet unrolls
+const GENIE_AT = v(0.2, FLOOR + 0.55, -5.2)
+const MIN_CLEAR = 2.2, CEILING = 105, CRUISE = 17, BOOST = 38, BOUNDS = 395
+
+const clampPitch = (p: number) => Math.min(0.62, Math.max(-0.75, p))
+const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, dialog, [role=dialog]')
+const wrapPi = (x: number) => Math.atan2(Math.sin(x), Math.cos(x))
+const rnd = (s: number) => (Math.random() - 0.5) * 2 * s
+
+export default function Director() {
+  const { camera, gl, size } = useThree()
+  const cam = camera as THREE.PerspectiveCamera
+  const calm = useMemo(reducedMotion, [])
+  const s = useRef({
+    keys: new Set<string>(), down: false, touch: false, moved: 0, px: 0, py: 0, ptrX: 0, ptrY: 0,
+    vel: v(), roll: 0, tiltF: 0, yaw: 0, yawRate: 0, from: v(), fromQ: new THREE.Quaternion(), holdR: false, lastRub: 0, cues: 0, trail: 0, parX: 0, parY: 0,
+  }).current
+
+  const go = (stage: Stage) => {
+    tale.t = 0; s.cues = 0
+    s.from.copy(cam.position); s.fromQ.copy(cam.quaternion)
+    useArabian.setState({ stage })
+  }
+
+  useEffect(() => {
+    resetArabian(); resetRig(); clearSparks()
+    Object.assign(tale, { t: 0, warm: true, portal: 0, dust: -1, heat: 0, wisp: 0, vortex: 0, form: 0, unroll: 0, spin: 0, glow: 0 })
+    mound.value = 1; carpetAt.value.set(0, -100, 0, 0)
+    rig.yaw = 0; rig.throttle = 1.7
+    genie.scale.setScalar(1)
+    Object.assign(flight, { x: 0, y: EYE.y, z: 0, yaw: 0, pitch: -0.1, speed: 0, boost: 0 })
+    const stage = () => useArabian.getState().stage
+
+    const register = () => useArabian.setState((st) => (st.gate && !st.registered.includes(st.gate) ? { registered: [...st.registered, st.gate] } : st))
+    actions.skip = () => { if (stage() === 'arrival') { tale.t = Math.max(tale.t, LANDED); tale.dust = 99; arabianAudio.sandBrush() } }
+    actions.pickUp = () => { if (stage() === 'buried') go('raise') }
+    actions.dialogueDone = () => { if (stage() === 'genie') { useArabian.setState({ speaking: false }); go('mount') } }
+    actions.key = (code, down) => { if (down) s.keys.add(code); else s.keys.delete(code) }
+    actions.teleport = (id: PalaceId) => {
+      if (stage() !== 'flight') return
+      const e = ARABIAN_EVENTS.find((x) => x.id === id)!
+      const jump = () => {
+        const g = gates[id]
+        flight.x = g.x + Math.sin(e.yaw) * 23; flight.z = g.z + Math.cos(e.yaw) * 23
+        flight.y = Math.max(getTerrainHeight(flight.x, flight.z) + 3.2, g.y + 1.5)
+        flight.yaw = s.yaw = e.yaw // the gate faces +Z in its own frame, so the traveller looks back along it
+        flight.pitch = 0.04
+        s.vel.set(0, 0, 0)
+      }
+      arabianAudio.genieWhoosh()
+      gsap.killTweensOf(veil.el)
+      gsap.timeline().to(veil.el, { autoAlpha: 1, duration: 0.28, ease: 'power2.in' }).call(jump).to(veil.el, { autoAlpha: 0, duration: 0.7, ease: 'power2.out' }, '+=0.08')
+    }
+
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      const st = stage()
+      if (st === 'flight' && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault() // Space climbs; it never presses a focused button or scrolls
+      if (e.repeat) return
+      if (e.code === 'KeyE') { if (st === 'buried') actions.pickUp(); else if (st === 'flight') register() }
+      if (e.code === 'KeyR' && st === 'rub') s.holdR = true
+      s.keys.add(e.code)
+    }
+    const onUp = (e: KeyboardEvent) => {
+      if (stage() === 'flight' && e.code === 'Space' && !typing(e.target)) e.preventDefault()
+      s.keys.delete(e.code)
+      if (e.code === 'KeyR') s.holdR = false
+    }
+    const release = () => { s.keys.clear(); s.holdR = false; s.down = false }
+    const el = gl.domElement
+    const locked = () => document.pointerLockElement === el
+    const onDown = (e: PointerEvent) => { s.down = true; s.touch = e.pointerType !== 'mouse'; s.moved = 0; s.px = e.clientX; s.py = e.clientY }
+    const onMove = (e: PointerEvent) => {
+      s.ptrX = (e.clientX / innerWidth) * 2 - 1; s.ptrY = (e.clientY / innerHeight) * 2 - 1
+      const dx = locked() ? e.movementX : e.clientX - s.px, dy = locked() ? e.movementY : e.clientY - s.py
+      s.px = e.clientX; s.py = e.clientY
+      if (!s.down && !locked()) return
+      s.moved += Math.abs(dx) + Math.abs(dy)
+      const st = stage()
+      if (st === 'rub') rub(Math.hypot(dx, dy) / Math.min(1100, innerWidth * 1.5), dx)
+      else if (st === 'flight') {
+        const k = locked() ? 0.0022 : s.touch ? 0.0052 : 0.0036
+        // drag pulls the world, captured mouse steers the eye
+        flight.yaw += dx * k * (locked() ? -1 : 1); flight.pitch = clampPitch(flight.pitch + dy * k * (locked() ? -1 : 1))
+      }
+    }
+    const onRelease = () => {
+      if (s.down && !s.touch && s.moved < 5 && stage() === 'flight' && !locked()) void Promise.resolve(el.requestPointerLock?.()).catch(() => {}) // refused just after Esc: drag still works
+      s.down = false
+    }
+    // the drawer, the crew dossier and the login console all need the cursor back
+    const free = () => { if (locked()) document.exitPointerLock() }
+    const offA = useArabian.subscribe((st, p) => { if (st.open && !p.open) { free(); release() } })
+    const offB = useApp.subscribe((st, p) => { if ((st.chat && !p.chat) || (st.profile && !p.profile)) { free(); release() } })
+    addEventListener('keydown', onKey); addEventListener('keyup', onUp); addEventListener('blur', release)
+    el.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onRelease); addEventListener('pointercancel', onRelease)
+    el.style.touchAction = 'none'
+    return () => {
+      offA(); offB(); free(); clearSparks()
+      gsap.killTweensOf(veil.el)
+      removeEventListener('keydown', onKey); removeEventListener('keyup', onUp); removeEventListener('blur', release)
+      el.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onRelease); removeEventListener('pointercancel', onRelease)
+      actions.skip = actions.pickUp = actions.dialogueDone = () => {}
+      actions.key = actions.teleport = () => {}
+      resetRig()
+      resetArabian()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wires the scene once
+  }, [])
+
+  function rub(amount: number, dx: number) {
+    const st = useArabian.getState()
+    if (st.stage !== 'rub') return
+    tale.heat = Math.min(1, tale.heat + Math.min(amount, 0.06) * 0.33)
+    tale.spin += (Math.max(-1, Math.min(1, dx / 40)) - tale.spin) * 0.3
+    arabianAudio.rubChime(tale.heat)
+    if (Math.random() < 0.8) {
+      a.copy(lamp.position).add(b.set(rnd(0.16), rnd(0.07), 0.06 + rnd(0.05)))
+      emit(a, dx * 0.004 + rnd(0.15), 0.12 + Math.random() * 0.25, rnd(0.12), { life: 0.9 + Math.random() * 0.9, size: 0.006 + Math.random() * 0.009, color: GOLD, glow: 1 })
+    }
+    if (tale.heat >= 1) { useArabian.setState({ rub: 1 }); go('genie') }
+    else if (performance.now() - s.lastRub > 50) { s.lastRub = performance.now(); useArabian.setState({ rub: tale.heat }) }
+  }
+
+  const cue = (n: number, at: number, f: () => void) => { if (s.cues === n && tale.t >= at) { s.cues++; f() } }
+  const aim = (from: THREE.Vector3, to: THREE.Vector3, out: THREE.Quaternion) => out.setFromRotationMatrix(m4.lookAt(from, to, UP))
+  const face = (pitch: number, yaw = 0) => q2.setFromEuler(e1.set(pitch, yaw, 0))
+  const fov = (f: number, k = 1) => {
+    // keep the horizontal view wide enough on a phone held upright
+    const want = size.width < size.height ? Math.min(82, f * 1.22) : f
+    if (Math.abs(cam.fov - want) > 0.01) { cam.fov += (want - cam.fov) * k; cam.updateProjectionMatrix() }
+  }
+  // lamp poses in front of the traveller
+  const held = (out: THREE.Vector3, x: number, y: number, z: number) => out.set(x, y, z).applyQuaternion(cam.quaternion).add(cam.position)
+
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.05), now = state.clock.elapsedTime
+    const st = useArabian.getState(), stage = st.stage
+    if (tale.warm) { warmUp(); return }
+    tale.t += dt
+    if (tale.dust >= 0) tale.dust += dt
+    const t = tale.t
+
+    // a little life in the held camera: the look follows the pointer a few degrees
+    s.parX += (s.ptrX - s.parX) * damp(3, dt); s.parY += (s.ptrY - s.parY) * damp(3, dt)
+    const lookX = -s.parX * 0.075, lookY = -s.parY * 0.05, breathe = calm ? 0 : Math.sin(now * 1.1) * 0.008
+
+    if (stage === 'arrival') {
+      if (calm && t < LANDED) { tale.t = LANDED; tale.dust = 99 }
+      const T = tale.t
+      cue(0, 0.02, () => { if (T < 1) arabianAudio.portal() })
+      cue(1, 1.6, () => { if (T < 3) arabianAudio.landing(TOUCH - 1.6) })
+      tale.portal = step(-0.6, 0.7, T) * (1 - step(1.9, 3.0, T))
+      // ship: falls out fast, brakes all the way down
+      const k = Math.min(1, Math.max(0, (T - EMERGE) / (TOUCH - EMERGE))), u = 1 - Math.pow(1 - k, 2.35)
+      PATH.getPoint(u, ship.position)
+      PATH.getTangent(Math.min(u, 0.985), a); PATH.getTangent(Math.min(u + 0.06, 0.985), b)
+      const turn = wrapPi(Math.atan2(b.x, b.z) - Math.atan2(a.x, a.z)), low = step(0.74, 0.97, u)
+      a.y *= 1 - low; a.normalize()
+      aim(ship.position, c.copy(ship.position).add(a), ship.quaternion)
+      const flare = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.72) / 0.28))) * 0.24
+      ship.quaternion.multiply(q1.setFromEuler(e1.set(flare, 0, -turn * 2.6 * (1 - low))))
+      ship.position.y += T > TOUCH ? -0.05 * Math.exp(-(T - TOUCH) * 3) * Math.sin((T - TOUCH) * 14) : 0
+      rig.settle = step(TOUCH - 0.3, TOUCH + 0.5, T)
+      rig.throttle = T < TOUCH ? 1.9 - 0.9 * step(0.35, 0.7, u) + 0.5 * step(0.8, 0.93, u) : 1.5 * Math.exp(-(T - TOUCH) * 3.2)
+      if (tale.dust < 0 && T > TOUCH - 1.05) tale.dust = 0
+      if (T > TOUCH - 0.9 && T < TOUCH + 0.7) for (let i = 0; i < 4; i++) {
+        const w = Math.random() * 6.28, r = 2 + Math.random() * 2.5, sp = 6 + Math.random() * 9
+        emit(a.set(PARKED.x + Math.cos(w) * r, FLOOR + 0.1, PARKED.z + Math.sin(w) * r), Math.cos(w) * sp, 1 + Math.random() * 3, Math.sin(w) * sp, { life: 0.8 + Math.random(), size: 0.02 + Math.random() * 0.03, color: SAND, glow: 0, gravity: -5 })
+      }
+      // camera: low in the sand looking up, tracks the ship down, then glides to the traveller's place
+      const g = step(GLIDE, LANDED - 0.1, T)
+      a.copy(PORTAL).lerp(b.copy(ship.position).setY(ship.position.y + 1.1), step(0.9, 1.7, T))
+      cam.position.copy(LOW)
+      aim(LOW, a, q1)
+      cam.position.lerp(EYE, g).setY(THREE.MathUtils.lerp(LOW.y, EYE.y, g) + Math.sin(g * Math.PI) * 0.35)
+      cam.quaternion.slerpQuaternions(q1, face(-0.27 + lookY * g, lookX * g), g)
+      const near = Math.exp(-ship.position.distanceTo(LOW) / 14), shake = calm ? 0 : near * 0.03 * Math.min(1, rig.throttle) * (1 - rig.settle)
+      cam.position.x += Math.sin(now * 47) * shake; cam.position.y += Math.sin(now * 61 + 1) * shake
+      fov(THREE.MathUtils.lerp(52, 60, g))
+      restLamp()
+      if (T >= LANDED) { s.from.copy(EYE); go('buried') }
+    } else if (stage === 'buried' || stage === 'raise' || stage === 'rub') {
+      parkShip()
+      const rise = stage === 'buried' ? 0 : stage === 'raise' ? step(0.15, 1.9, t) : 1
+      cam.position.copy(EYE); cam.position.y += breathe
+      cam.quaternion.copy(face(THREE.MathUtils.lerp(-0.27, -0.07, rise) + lookY, lookX))
+      fov(60)
+      restLamp()
+      if (stage === 'buried') {
+        if (Math.random() < dt * 9) emit(a.copy(LAMP_REST).add(b.set(rnd(0.25), 0.02, rnd(0.2))), rnd(0.05), 0.12 + Math.random() * 0.16, rnd(0.05), { life: 2 + Math.random() * 1.4, size: 0.006 + Math.random() * 0.008, color: Math.random() < 0.25 ? TEAL : GOLD, glow: 1 })
+        tale.glow = 1.1 + Math.sin(now * 2.1) * 0.5
+      } else {
+        // out of the sand, up in an arc, to rest between the traveller's hands
+        held(a, 0, -0.1 + breathe, -0.78)
+        lamp.scale.setScalar(1.4 - 0.4 * rise)
+        lamp.position.lerp(a, rise); lamp.position.y += Math.sin(rise * Math.PI) * 0.16
+        q1.setFromEuler(e1.set(0.16 + tale.spin * 0.1, 0.32 + tale.spin * 0.42, tale.spin * 0.12 + Math.sin(now * 0.9) * 0.02)).premultiply(cam.quaternion)
+        lamp.quaternion.slerp(q1, rise)
+        tale.spin *= 1 - damp(4, dt)
+        mound.value = 1 - step(0.1, 0.9, stage === 'raise' ? t : 9) * 0.78
+        tale.glow = 0.5 + tale.heat * 2.2
+      }
+      if (stage === 'raise') {
+        cue(0, 0, () => arabianAudio.sandBrush()); cue(1, 0.3, () => arabianAudio.sandBrush()); cue(2, 0.65, () => arabianAudio.sandBrush())
+        if (t < 1.6) for (let i = 0; i < 9; i++) emit(a.copy(lamp.position).add(b.set(rnd(0.17), -0.04 + rnd(0.05), rnd(0.09))), rnd(0.28), rnd(0.2), rnd(0.28), { life: 0.5 + Math.random() * 0.45, size: 0.004 + Math.random() * 0.007, color: SAND, glow: 0, gravity: -6.5 })
+        if (t >= 1.95) go('rub')
+      }
+      if (stage === 'rub') {
+        if (s.holdR) rub(dt * 0.9, Math.sin(now * 9) * 26)
+        tale.wisp = tale.heat * 0.85
+      }
+    } else if (stage === 'genie' || stage === 'mount') {
+      parkShip()
+      const out = stage === 'mount'
+      cam.position.copy(EYE); cam.position.y += breathe
+      const tilt = out ? THREE.MathUtils.lerp(0.13, -0.1, step(0.1, 1.5, t)) : THREE.MathUtils.lerp(-0.07, 0.13, step(0.2, 1.8, t))
+      cam.quaternion.copy(face(tilt + lookY, lookX))
+      fov(62, damp(3, dt))
+      mound.value = 0.22
+      if (!out) {
+        cue(0, 0, () => arabianAudio.genieWhoosh())
+        // the lamp sinks to one side so nothing blocks the genie
+        held(a, 0, -0.1, -0.78); held(b, -0.72, -0.33, -1.05); lamp.position.lerpVectors(a, b, step(0.1, 1.4, t))
+        q1.setFromEuler(e1.set(0.1, 0.3 + step(0.1, 1.4, t) * 0.5, Math.sin(now * 0.9) * 0.03)).premultiply(cam.quaternion)
+        lamp.quaternion.slerp(q1, damp(6, dt))
+        tale.heat = 1 - step(1.5, 4, t) * 0.65
+        tale.wisp = 0.85 * (1 - step(2.2, 4, t))
+        tale.vortex = step(0.1, 0.9, t) * (1 - step(1.9, 3.6, t) * 0.88)
+        tale.form = step(0.9, 2.9, t)
+        genie.position.copy(GENIE_AT); genie.position.y += Math.sin(now * 1.15) * 0.09
+        genie.rotation.set(0, Math.sin(now * 0.5) * 0.07 + 0.05, 0)
+        genie.scale.setScalar(0.72 + 0.28 * step(0.7, 2.6, t))
+        if (t < 2.8) for (let i = 0; i < 3; i++) { // threads of light from the lamp into the column
+          const l = Math.random(); a.lerpVectors(spout, c.copy(GENIE_AT).setY(FLOOR + 1.2 + Math.random() * 2.4), l); a.y += Math.sin(l * Math.PI) * 0.35
+          emit(a, rnd(0.4), rnd(0.4), -1.2, { life: 0.5 + Math.random() * 0.8, size: 0.01 + l * 0.045, color: Math.random() < 0.5 ? TEAL : GOLD, glow: 1 })
+        }
+        tale.glow = 7 * step(0, 0.5, t) * (1 - 0.4 * step(1.8, 3.2, t))
+        if (t > 3.05 && !st.speaking) useArabian.setState({ speaking: true })
+      } else {
+        // carpet unrolls, the genie streams away to the corner of the eye, the traveller steps on
+        cue(0, 0.05, () => arabianAudio.carpetWhoosh())
+        tale.unroll = calm ? 1 : step(0.05, 1.25, t)
+        ripple.amp = 0.5 + 0.5 * step(0.8, 1.8, t); ripple.speed = 0.15
+        carpet.position.copy(HOVER); carpet.position.y += Math.sin(now * 1.4) * 0.03
+        carpet.quaternion.identity()
+        if (tale.unroll > 0.9) carpetAt.value.set(carpet.position.x, carpet.position.y, carpet.position.z, 0)
+        if (t < 1.4) for (let i = 0; i < 5; i++) emit(a.set(rnd(1.1), FLOOR + 0.78, HOVER.z + THREE.MathUtils.lerp(1.8, -1.8, tale.unroll) + rnd(0.15)), rnd(0.7), 0.4 + Math.random() * 1.2, -0.5 + rnd(0.5), { life: 0.6 + Math.random() * 0.9, size: 0.012 + Math.random() * 0.022, color: GOLD, glow: 1 })
+        const fly = step(0.9, 2.5, t)
+        held(b, 1.25, -0.62, -1.7)
+        genie.position.lerpVectors(a.copy(GENIE_AT), b, fly); genie.position.y += Math.sin(fly * Math.PI) * 0.9
+        genie.position.x += Math.sin(fly * Math.PI * 2) * 0.7
+        genie.scale.setScalar(Math.max(0.02, 1 - fly * 0.97)); genie.rotation.y = fly * 5
+        tale.form = 1 - step(1.3, 2.4, t); tale.vortex = 0.14 * (1 - step(0.4, 1.2, t))
+        if (fly > 0.02 && fly < 0.995) for (let i = 0; i < 6; i++) emit(a.copy(genie.position).add(b.set(rnd(0.5), Math.random() * 3, rnd(0.4)).multiplyScalar(genie.scale.x)), rnd(0.3), rnd(0.3), rnd(0.3), { life: 0.7 + Math.random() * 0.8, size: 0.012 + 0.04 * genie.scale.x, color: Math.random() < 0.65 ? TEAL : GOLD, glow: 1 })
+        if (t > 2.35 && !st.docked) useArabian.setState({ docked: true })
+        tale.glow = 3 * (1 - step(1, 2.4, t)) + 1.2
+        // step aboard
+        const on = step(2.0, 3.7, t)
+        cam.position.lerp(b.copy(SEAT).add(carpet.position), on); cam.position.y += Math.sin(on * Math.PI) * 0.12
+        held(a, -0.72, -0.33, -1.05); lamp.position.lerpVectors(a, b.set(0.62, 0.12, -0.95).add(carpet.position), step(1.7, 3.2, t))
+        lamp.quaternion.slerp(q1.setFromEuler(e1.set(0, 0.5, 0)), damp(3, dt))
+        tale.wisp = 0; tale.heat = 0.3 * (1 - step(1, 3, t))
+        if (t >= 3.8) {
+          Object.assign(flight, { x: carpet.position.x, y: carpet.position.y, z: carpet.position.z, yaw: 0, pitch: -0.1, speed: 0 })
+          s.yaw = 0; s.vel.set(0, 0, 0)
+          go('flight')
+        }
+      }
+    } else fly(dt, now)
+    magic.copy(stage === 'genie' ? a.copy(GENIE_AT).setY(FLOOR + 2.3).add(b.set(0, 0, 1.6)) : stage === 'flight' ? carpet.position : lamp.position)
+    if (stage !== 'genie') magic.y += 0.35
+  }, -1)
+
+  function restLamp() {
+    lamp.position.copy(LAMP_REST); lamp.scale.setScalar(1.4) // larger while half buried, so it reads at a glance
+    lamp.quaternion.setFromEuler(e1.set(0.34, 0.55, 0.3)) // half sunk, spout lifting out of the sand
+  }
+  function parkShip() {
+    ship.position.copy(PARKED); rig.settle = 1; rig.throttle = 0; tale.portal = 0
+    PATH.getTangent(0.985, a); a.y = 0
+    aim(ship.position, c.copy(ship.position).add(a), ship.quaternion)
+  }
+
+  function fly(dt: number, now: number) {
+    const K = s.keys, has = (...k: string[]) => (k.some((x) => K.has(x)) ? 1 : 0)
+    tale.unroll = 1; tale.form = 0; tale.vortex = 0; tale.wisp = 0
+    parkShip()
+    // steering: A/D and left/right turn, the mouse turns too
+    const turn = has('KeyA', 'ArrowLeft') - has('KeyD', 'ArrowRight')
+    s.yawRate += (turn * 1.05 - s.yawRate) * damp(4, dt)
+    flight.yaw += s.yawRate * dt
+    const boost = has('ShiftLeft', 'ShiftRight')
+    flight.boost += (boost - flight.boost) * damp(3, dt)
+    const go = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') * 0.55, lift = has('Space') - has('KeyC', 'ControlLeft', 'ControlRight')
+    const top = CRUISE + (BOOST - CRUISE) * flight.boost, cp = Math.cos(flight.pitch)
+    a.set(-Math.sin(flight.yaw) * cp, Math.sin(flight.pitch + 0.1) * (go > 0 ? 1 : 0.4), -Math.cos(flight.yaw) * cp).multiplyScalar(go * top)
+    a.y += lift * 10
+    s.vel.lerp(a, damp(go || lift ? 1.9 : 1.25, dt))
+    // the desert's edge pushes back softly
+    const ex = flight.x - CENTER.x, ez = flight.z - CENTER.z, er = Math.hypot(ex, ez)
+    if (er > BOUNDS) { const p = (er - BOUNDS) * 1.6; s.vel.x -= (ex / er) * p * dt * 6; s.vel.z -= (ez / er) * p * dt * 6 }
+
+    // slide along walls: try each axis on its own
+    const body = 1.5, blocked = (x: number, z: number) => {
+      for (const [ox, oz] of [[0, 0], [body, 0], [-body, 0], [0, body], [0, -body]]) if (solidTop(x + ox, z + oz) > flight.y - 0.5) return true
+      return false
+    }
+    const nx = flight.x + s.vel.x * dt, nz = flight.z + s.vel.z * dt, stuck = blocked(flight.x, flight.z)
+    if (stuck) flight.y += 14 * dt // lifted clear rather than trapped
+    if (stuck || !blocked(nx, flight.z)) flight.x = nx; else s.vel.x *= 0.2
+    if (stuck || !blocked(flight.x, nz)) flight.z = nz; else s.vel.z *= 0.2
+    flight.y += s.vel.y * dt
+    // skim: the lowest height looks a little ahead so the carpet rides over crests
+    const look = 0.35
+    const ground = Math.max(getTerrainHeight(flight.x, flight.z), getTerrainHeight(flight.x + s.vel.x * look, flight.z + s.vel.z * look)) + MIN_CLEAR
+    let floor = ground
+    const roof = solidTop(flight.x, flight.z); if (roof <= flight.y - 0.5) floor = Math.max(floor, roof + 1.2)
+    if (flight.y < floor) { flight.y += (floor - flight.y) * damp(9, dt); if (s.vel.y < 0) s.vel.y *= 0.6 }
+    flight.y = Math.max(flight.y, getTerrainHeight(flight.x, flight.z) + 0.7)
+    if (flight.y > CEILING) { flight.y = CEILING; s.vel.y = Math.min(0, s.vel.y) }
+    flight.speed = Math.hypot(s.vel.x, s.vel.z)
+
+    // the cloth follows the heading a beat late and leans into it
+    const lag = wrapPi(flight.yaw - s.yaw), before = s.yaw
+    s.yaw += lag * damp(5.5, dt)
+    const rate = (s.yaw - before) / dt
+    s.roll += (Math.max(-12, Math.min(12, rate * 11)) * DEG - s.roll) * damp(4.5, dt)
+    const fwd = -Math.sin(s.yaw) * s.vel.x - Math.cos(s.yaw) * s.vel.z
+    s.tiltF += (Math.max(-0.2, Math.min(0.2, s.vel.y * 0.013 - fwd * 0.0022)) - s.tiltF) * damp(3.5, dt)
+    const bob = calm ? 0 : Math.sin(now * 1.3) * 0.05
+    carpet.position.set(flight.x, flight.y + bob, flight.z)
+    carpet.quaternion.setFromEuler(e1.set(s.tiltF, s.yaw, s.roll))
+    carpetAt.value.set(carpet.position.x, carpet.position.y, carpet.position.z, s.yaw)
+    const windy = Math.min(1, flight.speed / BOOST)
+    ripple.speed = 0.15 + windy * 0.85; ripple.amp = 0.75 + windy * 0.75
+
+    cam.position.copy(SEAT).applyQuaternion(q1.setFromEuler(e1.set(s.tiltF * 0.55, s.yaw, s.roll * 0.4))).add(carpet.position)
+    cam.quaternion.setFromEuler(e1.set(flight.pitch, flight.yaw, s.roll * 0.42))
+    if (!calm && flight.boost > 0.05) { const k = flight.boost * windy * 0.006; cam.position.x += Math.sin(now * 43) * k; cam.position.y += Math.sin(now * 57) * k }
+    fov(66 + windy * 5 + flight.boost * windy * 11, damp(5, dt))
+    lamp.position.set(0.62, 0.12, -0.95).applyQuaternion(carpet.quaternion).add(carpet.position)
+    lamp.quaternion.setFromEuler(e1.set(0, 0.5, 0)).premultiply(carpet.quaternion)
+    tale.glow = 0.9; tale.heat = 0.12
+
+    // stardust streams off both rear corners
+    s.trail += dt * (4 + windy * 46)
+    while (s.trail > 1) {
+      s.trail--
+      const side = Math.random() < 0.5 ? -1 : 1
+      a.set(side * (0.9 + Math.random() * 0.25), 0.02, -1.6 + Math.random() * 2.6).applyQuaternion(carpet.quaternion).add(carpet.position)
+      emit(a, s.vel.x * 0.55 + rnd(0.3), s.vel.y * 0.4 + rnd(0.25) + 0.15, s.vel.z * 0.55 + rnd(0.3), { life: 0.9 + Math.random() * 1.2, size: 0.01 + Math.random() * 0.018, color: Math.random() < 0.2 ? TEAL : GOLD, glow: 1 })
+    }
+    arabianAudio.flightWind(windy)
+
+    // nearest gate, with a little hysteresis so the banner never flickers at the edge
+    const st = useArabian.getState()
+    let gate: PalaceId | null = null
+    for (const e of ARABIAN_EVENTS) {
+      const g = gates[e.id], d = Math.hypot(g.x - flight.x, g.z - flight.z)
+      if (d <= GATE_RANGE + (st.gate === e.id ? 4 : 0) && flight.y - g.y < 34) gate = e.id
+    }
+    if (gate !== st.gate) useArabian.setState({ gate })
+  }
+
+  // Behind the cover: look every way once with everything visible, so shaders, textures and shadows are on the GPU.
+  const frame = useRef(0)
+  function warmUp() {
+    const f = frame.current++
+    restLamp(); parkShip()
+    genie.position.copy(GENIE_AT); carpet.position.copy(HOVER)
+    cam.position.copy(EYE).setY(EYE.y + 3)
+    cam.quaternion.copy(face(f % 2 ? 0.1 : -0.12, -f * (Math.PI / 4)))
+    tale.dust = 1
+    if (f >= 8) { tale.warm = false; tale.dust = -1; tale.t = 0; rig.settle = 0; rig.throttle = 1.7; useArabian.setState({ ready: true }) }
+  }
+  return null
+}

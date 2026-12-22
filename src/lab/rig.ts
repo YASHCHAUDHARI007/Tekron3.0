@@ -25,6 +25,7 @@ const IDLE = {
   speed: 0, // warp amount after the breach: 0.15 cruising, 1 at peak acceleration
   ring: 0, // snap-brake shockwave 0..1
   exit: 0, // white exit portal 0 far/closed .. 1 filling the frame
+  settle: 0, // 1 = landed on the ground: no hover wobble, engines cold (desert landing only)
   era: 0,
 }
 export const rig = { ...IDLE }

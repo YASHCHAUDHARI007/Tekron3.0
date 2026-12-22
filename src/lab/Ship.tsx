@@ -250,7 +250,9 @@ const navMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), to
 const TUBE = new THREE.CylinderGeometry(1, 1, 1, 28, 48, true)
 const DISC = new THREE.CircleGeometry(1, 40)
 
-function Starship() {
+// desert: the same ship outside the lab. The caller's group places it, so it hovers at 0 and leaves out the hangar's
+// showcase spotlights and deck glow.
+function Starship({ desert = false }: { desert?: boolean }) {
   const ship = useShip()
   const g = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
@@ -267,18 +269,20 @@ function Starship() {
     vertexShader: bellVert, fragmentShader: bellFrag, transparent: true, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uThr: { value: 0.12 } },
   }), [])
+  useLayoutEffect(() => { if (desert) ship.model.traverse((o) => { o.castShadow = o.receiveShadow = true }) }, [ship, desert])
   useLayoutEffect(() => () => { ship.owned.forEach((m) => m.dispose()); flames.forEach((m) => m.dispose()); bell.dispose() }, [ship, flames, bell])
   useFrame((s, dt) => {
     const t = s.clock.elapsedTime
     const o = g.current!
     const idle = 1 - Math.min(1, rig.lift) // micro-hover settles as the ship climbs
-    const inertia = Math.sin(t * 1.3) * 0.05 + Math.sin(t * 3.1) * 0.015 * rig.lift
+    const alive = 1 - rig.settle
+    const inertia = (Math.sin(t * 1.3) * 0.05 + Math.sin(t * 3.1) * 0.015 * rig.lift) * alive
     const w = rig.warp // in the wormhole: piloted drift through the currents, banking into the curve
-    o.position.set(w * (Math.sin(t * 0.53) * 0.3 + Math.sin(t * 1.21) * 0.08), HOVER + rig.lift + inertia * (0.4 + idle) + w * Math.sin(t * 0.71 + 1) * 0.18, rig.shipZ)
+    o.position.set(w * (Math.sin(t * 0.53) * 0.3 + Math.sin(t * 1.21) * 0.08), (desert ? 0 : HOVER) + rig.lift + inertia * (0.4 + idle) + w * Math.sin(t * 0.71 + 1) * 0.18, rig.shipZ)
     o.rotation.set(
-      rig.pitch + Math.sin(t * 0.9) * 0.012 + w * Math.sin(t * 0.45) * 0.03,
+      rig.pitch + Math.sin(t * 0.9) * 0.012 * alive + w * Math.sin(t * 0.45) * 0.03,
       rig.yaw + w * rig.roll * -0.12, // nose tucks slightly into the turn
-      rig.bank + Math.sin(t * 0.7) * 0.015 + w * (rig.roll + Math.sin(t * 1.6) * 0.04),
+      rig.bank + Math.sin(t * 0.7) * 0.015 * alive + w * (rig.roll + Math.sin(t * 1.6) * 0.04),
       'YXZ',
     )
     body.current!.scale.set(rig.pinch, rig.pinch, rig.stretch)
@@ -315,17 +319,16 @@ function Starship() {
     }
     tint.current!.intensity = 3.2 * u.uMode.value
     const show = 1 - rig.warp // showcase lights belong to the hangar; the tunnel has its own hull lights
-    key.current!.intensity = 70 * show
-    rim.current!.intensity = 45 * show
+    if (key.current && rim.current) { key.current.intensity = 70 * show; rim.current.intensity = 45 * show }
     navMat.color.setScalar(3 + 1.5 * Math.max(0, Math.sin(t * 2.2)) ** 8) // slow anti-collision pulse
     const thr = rig.throttle + rig.puff * 1.5
     const flicker = 0.85 + 0.15 * Math.sin(t * 194.8) * Math.sin(t * 106.8) // 31 Hz x 17 Hz thrust flicker on the pad
-    rear.current!.intensity = 4 + thr * 45 * breath * flicker
-    under.current!.intensity = 2 + thr * 24 * breath * flicker // white-silver wash on the deck at lift-off
-    const lab = rig.warp < 0.5
-    pool.current!.visible = lab
-    pool.current!.position.set(0, 0.36 - (HOVER + rig.lift), 0)
-    ;(pool.current!.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.25 + rig.throttle * 0.45) / (1 + rig.lift * 0.6)
+    rear.current!.intensity = (4 + thr * 45 * breath * flicker) * alive
+    under.current!.intensity = (2 + thr * 24 * breath * flicker) * alive // white-silver wash on the deck at lift-off
+    if (!pool.current) return
+    pool.current.visible = rig.warp < 0.5
+    pool.current.position.set(0, 0.36 - (HOVER + rig.lift), 0)
+    ;(pool.current.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.25 + rig.throttle * 0.45) / (1 + rig.lift * 0.6)
   })
   const { dims } = ship
   return (
@@ -348,19 +351,21 @@ function Starship() {
       <Needles nozzles={NOZZLES} />
       <Wakes />
       {/* ship showcase rig: cool key raking the foreground wing from above-front, silver rim along the upper ridge */}
+      {!desert && <>
       <spotLight ref={key} position={[6, 7, 6]} angle={0.42} penumbra={0.8} distance={22} decay={2} color="#eef3ff" target={keyAim} />
       <spotLight ref={rim} position={[-5, 5.5, -4]} angle={0.5} penumbra={0.9} distance={20} decay={2} color="#d6deea" target={rimAim} />
       <primitive object={keyAim} position={[1.6, 0.5, 1.2]} />
       <primitive object={rimAim} position={[0.6, 1.4, 0.4]} />
+      </>}
       <pointLight ref={rear} position={[0, dims.y * 0.5, dims.z / 2 + 0.6]} color="#cfdcff" distance={12} decay={2} />
       <pointLight ref={under} position={[0, -0.2, 0]} color="#e4ebff" distance={6} decay={2} />
       {/* livery under-glow: its colour follows the armour livery, 0 on obsidian */}
       <pointLight ref={tint} position={[0, 0.35, 0]} intensity={0} distance={6.5} decay={2} />
       {/* hover-light pool on the deck under the chassis */}
-      <mesh ref={pool} rotation-x={-Math.PI / 2}>
+      {!desert && <mesh ref={pool} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[dims.x * 0.42, 48]} />
         <meshBasicMaterial color="#dfe8ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} alphaMap={poolTex} fog={false} />
-      </mesh>
+      </mesh>}
     </group>
   )
 }
@@ -377,10 +382,10 @@ const poolTex = (() => {
   return new THREE.CanvasTexture(cv)
 })()
 
-export default function Ship() {
+export default function Ship({ desert }: { desert?: boolean }) {
   return (
     <ModelBoundary name={URL}>
-      <Starship />
+      <Starship desert={desert} />
     </ModelBoundary>
   )
 }

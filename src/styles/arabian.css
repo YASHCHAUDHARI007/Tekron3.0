@@ -1,0 +1,129 @@
+/* Arabian Nights HUD: the lab's obsidian instrument glass, edged with hammered gold in place of silver. */
+.ar-hud, .ar-fab-wrap, .ar-drawer {
+  --gold: #d8b16a; --gold-hi: #f6dfa8; --gold-lo: #7d5a28;
+  /* uneven stops read as hand-beaten metal */
+  --hammer: linear-gradient(94deg, #7d5a28, #f6dfa8 9%, #a37c3c 17%, #d8b16a 29%, #8a6630 41%, #fff0c4 52%, #9a743a 63%, #e3bf79 78%, #7d5a28 88%, #cda45c);
+  --obsidian: linear-gradient(180deg, rgba(17, 14, 20, 0.92), rgba(4, 4, 7, 0.95));
+}
+.ar-hud { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.ar-hud :is(a, button, .ar-panel, .auth-slot) { pointer-events: auto; }
+.ar-hud .auth-slot[data-hidden] * { pointer-events: none; }
+
+.ar-back { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; text-decoration: none; }
+.ar-tools { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; align-items: center; gap: 10px; }
+.ar-skip { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
+
+/* chamfered gold-edged glass: the metal is the element, the glass sits 1px inside it, so the diagonals keep their edge */
+.ar-panel { --cut: 14px; position: relative; isolation: isolate; background: var(--hammer);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.ar-panel::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--obsidian); clip-path: inherit; }
+
+.ar-key { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid rgba(255, 255, 255, 0.45); border-bottom-width: 3px;
+  font: 600 11px/1 var(--font-sans); letter-spacing: 0.04em; color: #fff; background: rgba(0, 0, 0, 0.5); }
+
+/* lower-centre stage prompts */
+.ar-low { position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom)); margin-inline: auto; width: min(560px, calc(100% - 24px));
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.ar-pick-btn { --edge: rgba(216, 177, 106, 0.85); }
+.ar-title { font: 700 1.6rem/1 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 14px #000; }
+.ar-hint { font-size: 0.9rem; color: #f1ece2; text-shadow: 0 1px 4px #000, 0 0 16px #000; }
+.ar-hint .ar-key { margin-left: 3px; }
+
+.ar-ring { position: relative; width: 84px; height: 84px; display: grid; place-items: center; }
+.ar-ring svg { position: absolute; inset: 0; }
+.ar-ring circle { fill: none; }
+.ar-ring-track { fill: rgba(5, 4, 8, 0.78) !important; stroke: rgba(246, 223, 168, 0.22); stroke-width: 5; }
+.ar-ring-fill { stroke: url(#ar-gold); stroke-width: 5; transition: stroke-dashoffset 120ms linear; filter: drop-shadow(0 0 5px rgba(246, 223, 168, 0.55)); }
+.ar-ring span { position: relative; font: 700 1.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: #fff; }
+
+/* the Genie speaks */
+.ar-talk { width: min(620px, calc(100% - 24px)); }
+.ar-talk-box { width: 100%; padding: 0 22px 18px; text-align: left; cursor: pointer; }
+.ar-plate { display: flex; align-items: center; gap: 12px; padding: 14px 0 12px; font: 800 1.05rem/1 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-hi); }
+.ar-plate::after { content: ''; flex: 1; height: 1px; background: var(--hammer); opacity: 0.8; }
+.ar-line { display: grid; font-size: 1.08rem; line-height: 1.55; color: #fbf7ee; }
+.ar-line > span { grid-area: 1 / 1; }
+.ar-ghost { visibility: hidden; }
+.ar-next { display: flex; margin: 14px 0 0 auto; --edge: rgba(216, 177, 106, 0.85); }
+
+/* compass */
+.ar-compass { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 0; right: 0; margin-inline: auto; width: min(360px, calc(100% - 24px)); height: 52px; container-type: inline-size; overflow: hidden;
+  background: radial-gradient(60% 100% at 50% 0, rgba(5, 4, 8, 0.72), transparent); border-top: 1px solid rgba(246, 223, 168, 0.55);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.ar-compass::after { content: ''; position: absolute; top: 0; left: 50%; translate: -50% 0; border: 5px solid transparent; border-top-color: var(--gold-hi); }
+.ar-strip { position: absolute; inset: 0; }
+.ar-point, .ar-mark { position: absolute; left: 50%; display: flex; flex-direction: column; align-items: center; translate: -50% 0; white-space: nowrap; }
+.ar-point { top: 0; font: 700 13px/1 var(--font-display); color: #fff; text-shadow: 0 1px 6px #000; }
+.ar-point::before { content: ''; width: 1px; height: 6px; margin-bottom: 6px; background: rgba(255, 255, 255, 0.45); }
+.ar-point[data-major]::before { height: 9px; margin-bottom: 3px; background: #fff; }
+.ar-mark { top: 27px; gap: 5px; }
+.ar-mark i { width: 7px; height: 7px; rotate: 45deg; background: var(--gold-hi); box-shadow: 0 0 8px rgba(246, 223, 168, 0.8); }
+.ar-mark b { font: 600 11px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+
+/* flight controls */
+.ar-legend { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ar-legend dl { margin: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 7px; font-size: 0.82rem; color: #e9e4da; }
+.ar-legend dl div { display: flex; align-items: center; gap: 10px; }
+.ar-legend dt { display: flex; gap: 3px; min-width: 102px; }
+.ar-legend dd { margin: 0; }
+.ar-toggle { font-size: 0.78rem; }
+.ar-hold { position: absolute; left: 12px; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+.ar-hold .btn { width: 76px; min-height: 60px; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ar-hold .btn:active { --face: rgba(216, 177, 106, 0.35); }
+
+/* gate registration */
+.ar-gate-stack { width: min(520px, calc(100% - 24px)); }
+.ar-gate { width: 100%; padding: 16px 22px 18px; text-align: left; }
+.ar-gate-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ar-palace { font-size: 0.9rem; color: var(--gold-hi); }
+.ar-badge { padding: 4px 10px; font: 600 11px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; color: #f1ece2; background: rgba(216, 177, 106, 0.16);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.ar-event { margin: 8px 0 2px; font: 800 2rem/1 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
+.ar-kind { font-size: 0.85rem; color: #b9bfca; }
+.ar-summary { margin-top: 8px; font-size: 0.95rem; line-height: 1.5; color: #e9e4da; }
+.ar-register { width: 100%; margin-top: 14px; --edge: var(--gold); --bw: 2px; }
+.ar-register .ar-key { color: #05060a; background: transparent; border-color: rgba(0, 0, 0, 0.55); }
+.ar-register:disabled { --face: rgba(216, 177, 106, 0.14); color: var(--gold-hi); cursor: default; }
+.ar-toast { padding: 10px 16px; font-size: 0.9rem; color: #fbf7ee; background: rgba(8, 7, 11, 0.94); border-bottom: 1px solid var(--gold); }
+
+.ar-coarse { display: none; }
+@media (pointer: coarse) {
+  .ar-fine { display: none !important; }
+  span.ar-coarse { display: inline; }
+  .ar-hold.ar-coarse { display: flex; }
+}
+@media (max-width: 1180px) { .ar-legend[data-gate] { visibility: hidden; } }
+@media (max-width: 760px) {
+  .ar-back { left: 12px; padding: 0 14px; }
+  .ar-tools { right: 12px; gap: 8px; }
+  .ar-compass { top: calc(max(16px, env(safe-area-inset-top)) + 56px); }
+  .ar-low { bottom: 40px; }
+  .ar-gate-stack { bottom: 100px; } /* above the hold keys and the genie's corner */
+  .ar-event { font-size: 1.6rem; }
+  .ar-line { font-size: 1rem; }
+}
+@media (max-height: 520px) { .ar-summary { display: none; } .ar-legend dl { display: none; } }
+
+/* the Genie's launcher and console: Chitrangda's parts, re-metalled */
+.ar-fab-wrap { z-index: 45; }
+.ar-fab-wrap .ar-fab { display: grid; place-items: center; background: radial-gradient(circle at 40% 30%, #221a14, #07060a 70%); box-shadow: 0 0 18px rgba(216, 177, 106, 0.35); }
+.ar-fab-wrap .ar-fab img { position: absolute; inset: 0; image-rendering: auto; }
+.ar-fab-wrap .ar-fab svg:not(.ar-lamp) circle, .ar-fab-wrap .ar-fab svg line { stroke: var(--gold); }
+.ar-fab-wrap .ar-fab .ar-lamp { position: static; width: 36px; height: 36px; fill: none; stroke: var(--gold-hi); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.ar-fab-wrap .online { background: var(--gold-hi); }
+.chit-console.ar-drawer { right: 28px; z-index: 45; border-color: rgba(216, 177, 106, 0.55); }
+.chit-console.ar-drawer::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 2px; background: var(--hammer); }
+.ar-drawer .chit-name { color: var(--gold-hi); }
+.ar-drawer .msg-bot { border-left-color: var(--gold); }
+@media (max-width: 760px) { .chit-console.ar-drawer { right: 12px; } }
+.ar-tools .auth-slot { position: static; }
+
+/* floating labels over the palaces, moved by the scene every frame */
+.ar-beacons { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
+.ar-beacon { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 300ms; display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; text-shadow: 0 1px 4px #000, 0 0 14px rgba(0, 0, 0, 0.8); will-change: transform; }
+.ar-beacon span { font: 700 0.95rem/1 var(--font-display); letter-spacing: 0.08em; color: #fff; }
+.ar-beacon b { font: 600 0.8rem/1 var(--font-sans); font-variant-numeric: tabular-nums; color: #f6dfa8; }
+.ar-beacon::after { content: ''; width: 1px; height: 30px; background: linear-gradient(#f6dfa8, transparent); }
+.ar-veil { position: fixed; inset: 0; z-index: 25; pointer-events: none; visibility: hidden; opacity: 0; background: radial-gradient(circle at 50% 55%, #fffaf0 0%, #ffe2a6 45%, #d8903c 100%); }
+.ar-cover { position: fixed; inset: 0; z-index: 60; background: #000; transition: opacity 650ms ease-out, visibility 0s 650ms; }
+.ar-cover[data-done] { opacity: 0; visibility: hidden; pointer-events: none; }
