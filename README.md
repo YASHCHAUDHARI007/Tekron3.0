@@ -219,7 +219,7 @@ A finished lamp ritual is remembered in localStorage (`tekron_era_intros_v1`) an
 - **Ground:** `terrain.ts` holds one height function for the drawn sand, the props and the carpet's lowest height. A worker bakes it to a map with slope, shade and sun visibility.
 - **Collision:** palaces and rocks are stamped into a one-metre height grid (`obstacles.ts`).
 - **Shadows:** a tight live map for the story, then one still map of the whole valley drawn at take-off. The carpet's own shadow is worked out in the sand shader.
-- **Genie:** takes Chitrangda's corner on this page only. His answers come from `askGenie` in `src/services/genieService.ts`.
+- **Genie:** a pixel-art sprite that takes Chitrangda's corner on this page only and runs on her stage component. His answers come from `askGenie` in `src/services/genieService.ts`. Rebuild the sprite with `node scripts/genie-sprite.mjs`.
 - **Registration** at a gate is a marker for now. It lasts until the visitor leaves the page.
 
 ### Shaders
