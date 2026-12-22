@@ -363,6 +363,15 @@ export const arabianAudio = {
     dum(t + d, 0.6, o)
     sweep(t + d, 1.4, 900, 240, 0.25, o, 'lowpass') // sand settling
   },
+  // engines light, lift the ship off the sand, then burn away into the sky
+  takeoff(lift: number, burn: number) {
+    if (!enabled) return
+    const t = context().currentTime, o = out(0.9, 0.3)
+    sweep(t, lift + 0.6, 90, 700, 0.42, o, 'lowpass')
+    tone('sine', 42, t, lift + burn, 0.22, lift, o, 150)
+    sweep(t + 0.25, 1.8, 2600, 420, 0.2, o) // sand blown clear
+    sweep(t + lift, burn, 260, 3800, 0.45, o)
+  },
   sandBrush() {
     if (!enabled) return
     const t = context().currentTime

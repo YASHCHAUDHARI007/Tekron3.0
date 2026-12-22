@@ -126,6 +126,7 @@ function Drawer({ log, setLog, onClose }: { log: ChatMessage[]; setLog: (l: Chat
       ) : (
         <div className="chips">
           {GENIE_QUICK.map((q) => <button key={q} type="button" className="chip" onClick={() => void send(q)}>{q}</button>)}
+          <button type="button" className="chip" onClick={() => { actions.replay(); onClose(false) }}>Replay Lamp Ritual</button>
         </div>
       )}
       <form className="chit-form" onSubmit={submit} noValidate>
@@ -141,6 +142,7 @@ export default function GenieAssistant() {
   const docked = useArabian((s) => s.docked)
   const open = useArabian((s) => s.open)
   const chat = useApp((s) => s.chat)
+  const leaving = useArabian((s) => s.leaving)
   const [log, setLog] = useState<ChatMessage[]>([])
   const [art, setArt] = useState<'loading' | 'ok' | 'missing'>('loading')
   const fab = useRef<HTMLButtonElement>(null)
@@ -156,7 +158,7 @@ export default function GenieAssistant() {
   return (
     <>
       <AnimatePresence>{open && <Drawer log={log} setLog={setLog} onClose={close} />}</AnimatePresence>
-      <div className="chit-wrap ar-fab-wrap fixed bottom-4 right-4 sm:bottom-7 sm:right-7" data-hidden={open || undefined} inert={open}>
+      <div className="chit-wrap ar-fab-wrap fixed bottom-4 right-4 sm:bottom-7 sm:right-7" data-hidden={open || undefined} data-leaving={leaving || undefined} inert={open || leaving}>
         <button ref={fab} type="button" className="chit-fab ar-fab" aria-expanded={open} aria-label="Talk to the Genie" onClick={() => set(true)}>
           {art !== 'ok' && <Lamp />}
           {art !== 'missing' && <img src={PORTRAIT} alt="" width={60} height={60} style={{ opacity: art === 'ok' ? 1 : 0 }} onLoad={() => setArt('ok')} onError={() => setArt('missing')} />}

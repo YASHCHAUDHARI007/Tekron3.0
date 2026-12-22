@@ -7,6 +7,8 @@ import * as THREE from 'three'
 import { ARABIAN_EVENTS, type PalaceId } from '../data/arabianEvents'
 import { isHolding, reveal } from '../lab/cinematic'
 import { arabianAudio } from '../lib/arabianAudio'
+import { useAuth } from '../services/AuthContext'
+import { localIntros } from '../services/authService'
 import { useApp } from '../store/useApp'
 import { PageLoader } from '../ui/Loading'
 import ArabianHud from './arabian/ArabianHud'
@@ -32,7 +34,7 @@ function World() {
 
 // Mounts once everything above it has loaded, waits for the textures the materials asked for, then lets the
 // Director warm up and start the story.
-function Start() {
+function Start(story: { known: boolean; warped: boolean }) {
   const [go, setGo] = useState(false)
   useEffect(() => {
     let on = true
@@ -41,14 +43,14 @@ function Start() {
     void loadTerrain().then(() => Promise.all(pending)).then(start, start)
     return () => { on = false; clearTimeout(cap) }
   }, [])
-  return go ? <Director /> : null
+  return go ? <Director {...story} /> : null
 }
 
 const at = new THREE.Vector3()
 function BeaconDriver({ els }: { els: React.RefObject<(HTMLDivElement | null)[]> }) {
   const { camera, size } = useThree()
   useFrame(() => {
-    const on = useArabian.getState().stage === 'flight'
+    const { stage, leaving } = useArabian.getState(), on = stage === 'flight' && !leaving
     ARABIAN_EVENTS.forEach((e, i) => {
       const el = els.current[i]
       if (!el) return
@@ -68,6 +70,11 @@ function BeaconDriver({ els }: { els: React.RefObject<(HTMLDivElement | null)[]>
 export default function ArabianNightsScene() {
   const ready = useArabian((s) => s.ready)
   const [warped] = useState(isHolding) // came through the portal: the white is already up
+  const { user, completeIntro } = useAuth()
+  // the lamp ritual is a first-visit story; ?replay=1 tells it again
+  const [known] = useState(() => new URLSearchParams(location.search).get('replay') !== '1'
+    && [...(user?.completedEraIntros ?? []), ...localIntros()].includes('arabian-nights'))
+  const owned = useArabian((s) => s.stage === 'mount' || s.stage === 'flight') // the carpet is theirs
   const [dpr, setDpr] = useState(1.5)
   const beacons = useRef<(HTMLDivElement | null)[]>([])
 
@@ -76,8 +83,12 @@ export default function ArabianNightsScene() {
     arabianAudio.setEnabled(useApp.getState().sound)
     arabianAudio.start()
     const off = useApp.subscribe((s, p) => { if (s.sound !== p.sound) arabianAudio.setEnabled(s.sound) })
-    return () => { off(); arabianAudio.stop() }
+    return () => {
+      off(); arabianAudio.stop()
+      if (useApp.getState().phase === 'return' && !isHolding()) useApp.getState().set({ phase: 'hub' }) // Back pressed during the take-off
+    }
   }, [])
+  useEffect(() => { if (ready && owned && !known) completeIntro('arabian-nights') }, [ready, owned]) // once per visit
   useEffect(() => { if (ready) reveal() }, [ready])
 
   return (
@@ -86,7 +97,7 @@ export default function ArabianNightsScene() {
       <Canvas dpr={dpr} shadows="percentage" camera={{ fov: 52, near: 0.08, far: 4200 }} gl={{ antialias: false, powerPreference: 'high-performance' }}
         onCreated={(st) => { if (import.meta.env.DEV) Object.assign(window, { __ar: st, __ars: useArabian, __arf: flight }) }}>
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
-        <Suspense fallback={null}><World /><Start /></Suspense>
+        <Suspense fallback={null}><World /><Start known={known} warped={warped} /></Suspense>
         <BeaconDriver els={beacons} />
         <EffectComposer multisampling={2}>
           <Bloom luminanceThreshold={0.92} luminanceSmoothing={0.12} intensity={0.65} mipmapBlur />

@@ -5,7 +5,7 @@ import { CENTER, HALF, MAP } from './terrain'
 // height, sun visibility, slope x, slope z over the playable square; filled when the worker answers
 export const terrainMap = { value: null as THREE.DataTexture | null }
 export const carpetAt = { value: new THREE.Vector4(0, -100, 0, 0) } // x, y, z, heading: its shadow on the sand
-export const mound = { value: 1 } // 1 = the lamp's mound stands, 0 = it has slumped
+export const mound = { value: 1 } // 1 = the lamp's mound stands, 0 = it has slumped, negative = no lamp was ever buried
 
 export function setTerrainMap(data: Float32Array) {
   const half = new Uint16Array(data.length)

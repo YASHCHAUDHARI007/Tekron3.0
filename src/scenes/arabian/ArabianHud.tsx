@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ARABIAN_EVENTS, type ArabianEvent } from '../../data/arabianEvents'
 import { arabianAudio } from '../../lib/arabianAudio'
@@ -19,13 +19,13 @@ const rise = {
   transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
 }
 
-function Skip() {
+function Skip({ top = false }: { top?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') actions.skip() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  return <button type="button" className="btn ar-skip" onClick={() => actions.skip()}>Skip</button>
+  return <button type="button" className="btn ar-skip" data-top={top || undefined} onClick={() => actions.skip()}>Skip</button>
 }
 
 function Rub() {
@@ -250,15 +250,38 @@ function GateStack() {
   )
 }
 
+// One line for a traveller who already has the carpet; it never takes the pointer or the focus.
+function Welcome() {
+  const { user } = useAuth()
+  const on = useArabian((s) => s.welcome)
+  useEffect(() => {
+    if (!on) return
+    const t = setTimeout(() => useArabian.setState({ welcome: false }), 2800)
+    return () => clearTimeout(t)
+  }, [on])
+  return (
+    <div className="ar-welcome" role="status">
+      <AnimatePresence>
+        {on && <motion.p className="ar-panel" {...rise}>Welcome back, {user ? firstName(user) : 'Traveler'} — your Flying Carpet is ready.</motion.p>}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 export default function ArabianHud() {
   const stage = useArabian((s) => s.stage)
   const speaking = useArabian((s) => s.speaking)
   const gate = useArabian((s) => s.gate)
+  const leaving = useArabian((s) => s.leaving)
+  // a plain click plays the take-off; a new-tab click is still a link
+  const home = (e: MouseEvent) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { e.preventDefault(); actions.depart() } }
   return (
-    <div className="ar-hud">
+    <>
+    {leaving && <div className="ar-hud"><Skip top /></div>}
+    <div className="ar-hud" data-leaving={leaving || undefined} inert={leaving}>
       {stage === 'arrival' ? <Skip /> : (
         <>
-          <Link to="/" className="btn ar-back">← Time Lab</Link>
+          <Link to="/" className="btn ar-back" onClick={home}>← Time Lab</Link>
           <div className="ar-tools"><AuthButton /><SoundButton /></div>
         </>
       )}
@@ -279,8 +302,10 @@ export default function ArabianHud() {
           <Compass />
           <Controls gate={!!gate} />
           <GateStack />
+          <Welcome />
         </>
       )}
     </div>
+    </>
   )
 }

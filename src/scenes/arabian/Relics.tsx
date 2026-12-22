@@ -85,7 +85,7 @@ function Mound() {
     m.castShadow = m.receiveShadow = true
     return m
   }, [])
-  useFrame(() => { mesh.scale.y = 0.12 + 0.88 * mound.value })
+  useFrame(() => { mesh.scale.y = 0.12 + 0.88 * mound.value; mesh.visible = mound.value >= 0 || tale.warm })
   useLayoutEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose() }, [mesh])
   return <primitive object={mesh} />
 }

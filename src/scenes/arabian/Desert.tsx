@@ -237,12 +237,12 @@ function Props() {
 // ---- light ----
 // One sun, one shadow map, two uses: a tight live box round the landing site for the story, then a wide still
 // covering all three palaces, drawn once as the carpet unrolls (nothing that casts moves after that; the carpet's own
-// shadow is worked out in the sand shader).
+// shadow is worked out in the sand shader). Taking off for home goes back to the tight one.
 export const shadows = { live: true, dirty: true }
 function Sun() {
   const light = useRef<THREE.DirectionalLight>(null)
   const gl = useThree((s) => s.gl)
-  const wide = useArabian((s) => s.stage === 'mount' || s.stage === 'flight')
+  const wide = useArabian((s) => (s.stage === 'mount' || s.stage === 'flight') && !s.leaving)
   const target = useMemo(() => new THREE.Object3D(), [])
   useEffect(() => {
     gl.shadowMap.autoUpdate = false

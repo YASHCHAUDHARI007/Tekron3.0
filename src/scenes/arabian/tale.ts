@@ -22,6 +22,7 @@ export const FLOOR = getTerrainHeight(0, 0)
 export const EYE = new THREE.Vector3(0, FLOOR + 1.7, 0)
 export const LAMP_REST = new THREE.Vector3(0.04, getTerrainHeight(0, -2.5) + 0.15, -2.5)
 export const PORTAL = new THREE.Vector3(-18, 88, -125)
+export const sky = { at: PORTAL.clone(), faces: new THREE.Vector3(-9, 1, 22) } // the sky portal: overhead to arrive, off the ship's nose to leave
 export const PARKED = new THREE.Vector3(LANDING.x, getTerrainHeight(LANDING.x, LANDING.z) - 0.06, LANDING.z)
 
 export const ship = new THREE.Object3D()

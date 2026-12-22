@@ -6,12 +6,18 @@
   --obsidian: linear-gradient(180deg, rgba(17, 14, 20, 0.92), rgba(4, 4, 7, 0.95));
 }
 .ar-hud { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.ar-hud { transition: opacity 0.4s ease; }
+.ar-hud[data-leaving], .ar-fab-wrap[data-leaving] { opacity: 0; }
 .ar-hud :is(a, button, .ar-panel, .auth-slot) { pointer-events: auto; }
 .ar-hud .auth-slot[data-hidden] * { pointer-events: none; }
 
 .ar-back { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; text-decoration: none; }
 .ar-tools { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; align-items: center; gap: 10px; }
 .ar-skip { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
+
+.ar-skip[data-top] { bottom: auto; top: max(16px, env(safe-area-inset-top)); }
+.ar-welcome { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 92px); left: 0; right: 0; display: grid; justify-items: center; padding: 0 12px; text-align: center; }
+.ar-welcome p { padding: 13px 24px; font-size: 0.98rem; line-height: 1.4; color: #fbf7ee; }
 
 /* chamfered gold-edged glass: the metal is the element, the glass sits 1px inside it, so the diagonals keep their edge */
 .ar-panel { --cut: 14px; position: relative; isolation: isolate; background: var(--hammer);

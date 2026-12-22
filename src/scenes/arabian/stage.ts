@@ -18,12 +18,14 @@ type State = {
   speaking: boolean // the genie is in front of the traveller and his dialogue is open
   docked: boolean // the genie now sits in the assistant slot
   open: boolean // genie assistant drawer
+  leaving: boolean // on the way home: the take-off plays, the HUD is gone
+  welcome: boolean // greet a returning traveller once
   gate: PalaceId | null // palace whose gate is within range
   registered: PalaceId[]
   set: (p: Partial<State>) => void
 }
 
-const START = { ready: false, stage: 'arrival' as Stage, rub: 0, speaking: false, docked: false, open: false, gate: null }
+const START = { ready: false, stage: 'arrival' as Stage, rub: 0, speaking: false, docked: false, open: false, leaving: false, welcome: false, gate: null }
 
 export const useArabian = create<State>()((set) => ({ ...START, registered: [], set }))
 export const resetArabian = () => useArabian.setState(START) // registrations last for the visit
@@ -32,6 +34,6 @@ export const resetArabian = () => useArabian.setState(START) // registrations la
 export const flight = { x: 0, y: 1.7, z: 0, yaw: 0, pitch: 0, speed: 0, boost: 0 }
 
 // Requests from the UI that the scene carries out.
-export const actions: { pickUp: () => void; dialogueDone: () => void; teleport: (id: PalaceId) => void; skip: () => void; key: (code: string, down: boolean) => void } = {
-  pickUp: () => {}, dialogueDone: () => {}, teleport: () => {}, skip: () => {}, key: () => {},
+export const actions: { pickUp: () => void; dialogueDone: () => void; teleport: (id: PalaceId) => void; skip: () => void; replay: () => void; depart: () => void; key: (code: string, down: boolean) => void } = {
+  pickUp: () => {}, dialogueDone: () => {}, teleport: () => {}, skip: () => {}, replay: () => {}, depart: () => {}, key: () => {},
 }

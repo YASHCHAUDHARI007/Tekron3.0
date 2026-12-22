@@ -4,13 +4,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { ARABIAN_EVENTS, GATE_RANGE, type PalaceId } from '../../data/arabianEvents'
 import { arabianAudio } from '../../lib/arabianAudio'
+import { isHolding, leave } from '../../lab/cinematic'
 import { reducedMotion, resetRig, rig } from '../../lab/rig'
 import { useApp } from '../../store/useApp'
 import { solidTop } from './obstacles'
 import { gates } from './Palaces'
 import { carpetAt, mound } from './sand'
 import { actions, flight, resetArabian, useArabian, type Stage } from './stage'
-import { EYE, FLOOR, LAMP_REST, PARKED, PORTAL, carpet, clearSparks, damp, emit, genie, lamp, magic, ripple, ship, spout, step, tale, veil } from './tale'
+import { EYE, FLOOR, LAMP_REST, PARKED, PORTAL, carpet, clearSparks, damp, emit, genie, lamp, magic, ripple, ship, sky, spout, step, tale, veil } from './tale'
 import { CENTER, getTerrainHeight } from './terrain'
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -21,6 +22,10 @@ const a = v(), b = v(), c = v()
 // ---- arrival timing (seconds) ----
 const EMERGE = 0.95, TOUCH = 4.75, GLIDE = 5.5, LANDED = 7.9
 const PATH = new THREE.CatmullRomCurve3([v(-20, 91, -146), PORTAL.clone(), v(-34, 71, -84), v(-27, 42, -45), v(-6, 19, -17), v(8, 6.5, 0), v(PARKED.x, PARKED.y + 1.3, PARKED.z - 2.2), PARKED.clone()], false, 'centripetal')
+// ---- going home (seconds): out along the parked ship's own nose, so it never has to turn round ----
+const LIFT = 1.0, BURN = 1.9, BREACH = 4.05
+const OUT = v(PARKED.x - 16, FLOOR + 62, PARKED.z + 122), BEND = v(PARKED.x, PARKED.y + 5, PARKED.z + 36)
+const WATCH = v(PARKED.x - 8.5, getTerrainHeight(PARKED.x - 8.5, PARKED.z - 13) + 0.95, PARKED.z - 13) // low in the sand behind her
 const LOW = v(-5, FLOOR + 1.05, 21.5)
 
 const GOLD = [2.6, 1.5, 0.5] as const, TEAL = [0.4, 2.2, 2.1] as const, SAND = [0.86, 0.5, 0.27] as const
@@ -34,13 +39,17 @@ const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('i
 const wrapPi = (x: number) => Math.atan2(Math.sin(x), Math.cos(x))
 const rnd = (s: number) => (Math.random() - 0.5) * 2 * s
 
-export default function Director() {
+const FRESH = { heat: 0, wisp: 0, vortex: 0, form: 0, unroll: 0, spin: 0, glow: 0 }
+
+// known: the traveller has done the lamp ritual before, so the story ends with them already on the carpet.
+// warped: they came through the portal, so the ship still flies in first.
+export default function Director({ known, warped }: { known: boolean; warped: boolean }) {
   const { camera, gl, size } = useThree()
   const cam = camera as THREE.PerspectiveCamera
   const calm = useMemo(reducedMotion, [])
   const s = useRef({
     keys: new Set<string>(), down: false, touch: false, moved: 0, px: 0, py: 0, ptrX: 0, ptrY: 0,
-    vel: v(), roll: 0, tiltF: 0, yaw: 0, yawRate: 0, from: v(), fromQ: new THREE.Quaternion(), holdR: false, lastRub: 0, cues: 0, trail: 0, parX: 0, parY: 0,
+    vel: v(), roll: 0, tiltF: 0, yaw: 0, yawRate: 0, from: v(), fromQ: new THREE.Quaternion(), holdR: false, lastRub: 0, cues: 0, trail: 0, parX: 0, parY: 0, known, fromYaw: 0, fromPitch: 0, near: true,
   }).current
 
   const go = (stage: Stage) => {
@@ -51,20 +60,23 @@ export default function Director() {
 
   useEffect(() => {
     resetArabian(); resetRig(); clearSparks()
-    Object.assign(tale, { t: 0, warm: true, portal: 0, dust: -1, heat: 0, wisp: 0, vortex: 0, form: 0, unroll: 0, spin: 0, glow: 0 })
-    mound.value = 1; carpetAt.value.set(0, -100, 0, 0)
+    Object.assign(tale, { t: 0, warm: true, portal: 0, dust: -1, ...FRESH })
+    sky.at.copy(PORTAL); sky.faces.set(-9, 1, 22)
+    s.known = known
+    mound.value = known ? -1 : 1; carpetAt.value.set(0, -100, 0, 0)
     rig.yaw = 0; rig.throttle = 1.7
     genie.scale.setScalar(1)
-    Object.assign(flight, { x: 0, y: EYE.y, z: 0, yaw: 0, pitch: -0.1, speed: 0, boost: 0 })
+    if (known && !warped) useArabian.setState({ stage: 'flight', docked: true, welcome: true })
+    Object.assign(flight, { x: HOVER.x, y: HOVER.y, z: HOVER.z, yaw: 0, pitch: -0.1, speed: 0, boost: 0 })
     const stage = () => useArabian.getState().stage
 
     const register = () => useArabian.setState((st) => (st.gate && !st.registered.includes(st.gate) ? { registered: [...st.registered, st.gate] } : st))
-    actions.skip = () => { if (stage() === 'arrival') { tale.t = Math.max(tale.t, LANDED); tale.dust = 99; arabianAudio.sandBrush() } }
+    actions.skip = () => { if (useArabian.getState().leaving) leave('arabian-nights', 0.3, true); else if (stage() === 'arrival') { tale.t = Math.max(tale.t, LANDED); tale.dust = 99; arabianAudio.sandBrush() } }
     actions.pickUp = () => { if (stage() === 'buried') go('raise') }
     actions.dialogueDone = () => { if (stage() === 'genie') { useArabian.setState({ speaking: false }); go('mount') } }
     actions.key = (code, down) => { if (down) s.keys.add(code); else s.keys.delete(code) }
     actions.teleport = (id: PalaceId) => {
-      if (stage() !== 'flight') return
+      if (stage() !== 'flight' || useArabian.getState().leaving) return
       const e = ARABIAN_EVENTS.find((x) => x.id === id)!
       const jump = () => {
         const g = gates[id]
@@ -75,12 +87,40 @@ export default function Director() {
         s.vel.set(0, 0, 0)
       }
       arabianAudio.genieWhoosh()
+      underVeil(jump)
+    }
+    const underVeil = (f: () => void) => {
       gsap.killTweensOf(veil.el)
-      gsap.timeline().to(veil.el, { autoAlpha: 1, duration: 0.28, ease: 'power2.in' }).call(jump).to(veil.el, { autoAlpha: 0, duration: 0.7, ease: 'power2.out' }, '+=0.08')
+      gsap.timeline().to(veil.el, { autoAlpha: 1, duration: 0.28, ease: 'power2.in' }).call(f).to(veil.el, { autoAlpha: 0, duration: 0.7, ease: 'power2.out' }, '+=0.08')
+    }
+    actions.replay = () => {
+      if (stage() !== 'flight' || useArabian.getState().leaving) return
+      arabianAudio.genieWhoosh()
+      underVeil(() => {
+        Object.assign(tale, FRESH)
+        mound.value = 1; carpetAt.value.set(0, -100, 0, 0); genie.scale.setScalar(1)
+        s.known = false; s.keys.clear()
+        useArabian.setState({ docked: false, open: false, gate: null, rub: 0, speaking: false, welcome: false })
+        go('buried')
+      })
+    }
+    actions.depart = () => {
+      if (tale.warm || stage() === 'arrival' || useArabian.getState().leaving || isHolding()) return
+      free(); release()
+      gsap.killTweensOf(veil.el); gsap.set(veil.el, { autoAlpha: 0 })
+      if (calm) { leave('arabian-nights'); return }
+      useApp.getState().set({ phase: 'return', chat: false, profile: false })
+      e1.setFromQuaternion(cam.quaternion); s.fromYaw = e1.y; s.fromPitch = e1.x
+      s.from.copy(cam.position); s.cues = 0; tale.t = 0; tale.portal = 0; tale.dust = -1
+      sky.at.copy(OUT); sky.faces.copy(WATCH)
+      s.near = s.from.distanceTo(WATCH) < 60
+      if (!s.near) gsap.timeline().to(veil.el, { autoAlpha: 1, duration: 0.24, ease: 'power2.in' }).to(veil.el, { autoAlpha: 0, duration: 0.5, ease: 'power2.out' }, '+=0.06')
+      arabianAudio.flightWind(0)
+      useArabian.setState({ leaving: true, open: false, speaking: false })
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || useArabian.getState().leaving) return
       const st = stage()
       if (st === 'flight' && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault() // Space climbs; it never presses a focused button or scrolls
       if (e.repeat) return
@@ -129,8 +169,8 @@ export default function Director() {
       el.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onRelease); removeEventListener('pointercancel', onRelease)
       actions.skip = actions.pickUp = actions.dialogueDone = () => {}
       actions.key = actions.teleport = () => {}
-      resetRig()
-      resetArabian()
+      actions.replay = actions.depart = () => {}
+      resetArabian() // the rig is the lab's to reset: by now it may be staging the landing
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- wires the scene once
   }, [])
@@ -172,6 +212,7 @@ export default function Director() {
     s.parX += (s.ptrX - s.parX) * damp(3, dt); s.parY += (s.ptrY - s.parY) * damp(3, dt)
     const lookX = -s.parX * 0.075, lookY = -s.parY * 0.05, breathe = calm ? 0 : Math.sin(now * 1.1) * 0.008
 
+    if (st.leaving) { depart(t, dt, now); return }
     if (stage === 'arrival') {
       if (calm && t < LANDED) { tale.t = LANDED; tale.dust = 99 }
       const T = tale.t
@@ -200,13 +241,15 @@ export default function Director() {
       a.copy(PORTAL).lerp(b.copy(ship.position).setY(ship.position.y + 1.1), step(0.9, 1.7, T))
       cam.position.copy(LOW)
       aim(LOW, a, q1)
-      cam.position.lerp(EYE, g).setY(THREE.MathUtils.lerp(LOW.y, EYE.y, g) + Math.sin(g * Math.PI) * 0.35)
-      cam.quaternion.slerpQuaternions(q1, face(-0.27 + lookY * g, lookX * g), g)
+      if (s.known) boardCarpet(now)
+      const seat = s.known ? c.copy(SEAT).add(carpet.position) : EYE
+      cam.position.lerp(seat, g).setY(THREE.MathUtils.lerp(LOW.y, seat.y, g) + Math.sin(g * Math.PI) * 0.35)
+      cam.quaternion.slerpQuaternions(q1, s.known ? face(-0.1) : face(-0.27 + lookY * g, lookX * g), g)
       const near = Math.exp(-ship.position.distanceTo(LOW) / 14), shake = calm ? 0 : near * 0.03 * Math.min(1, rig.throttle) * (1 - rig.settle)
       cam.position.x += Math.sin(now * 47) * shake; cam.position.y += Math.sin(now * 61 + 1) * shake
-      fov(THREE.MathUtils.lerp(52, 60, g))
-      restLamp()
-      if (T >= LANDED) { s.from.copy(EYE); go('buried') }
+      fov(THREE.MathUtils.lerp(52, s.known ? 66 : 60, g))
+      if (!s.known) restLamp()
+      if (T >= LANDED) { if (s.known) { useArabian.setState({ docked: true, welcome: true }); go('flight') } else go('buried') }
     } else if (stage === 'buried' || stage === 'raise' || stage === 'rub') {
       parkShip()
       const rise = stage === 'buried' ? 0 : stage === 'raise' ? step(0.15, 1.9, t) : 1
@@ -303,10 +346,63 @@ export default function Director() {
     lamp.position.copy(LAMP_REST); lamp.scale.setScalar(1.4) // larger while half buried, so it reads at a glance
     lamp.quaternion.setFromEuler(e1.set(0.34, 0.55, 0.3)) // half sunk, spout lifting out of the sand
   }
+  // a returning traveller's carpet, already open and waiting, with the lamp aboard
+  function boardCarpet(now: number) {
+    tale.unroll = 1; ripple.amp = 0.75; ripple.speed = 0.15
+    carpet.position.copy(HOVER); carpet.position.y += Math.sin(now * 1.3) * 0.05
+    carpet.quaternion.identity()
+    carpetAt.value.set(HOVER.x, HOVER.y, HOVER.z, 0)
+    lamp.scale.setScalar(1)
+    lamp.position.set(0.62, 0.12, -0.95).add(carpet.position)
+    lamp.quaternion.setFromEuler(e1.set(0, 0.5, 0))
+  }
   function parkShip() {
     ship.position.copy(PARKED); rig.settle = 1; rig.throttle = 0; tale.portal = 0
     PATH.getTangent(0.985, a); a.y = 0
     aim(ship.position, c.copy(ship.position).add(a), ship.quaternion)
+  }
+
+  // The way home. The camera drops into the sand behind the parked ship as a portal opens ahead of her nose; she lifts,
+  // burns for it, and the white takes over at the threshold.
+  function depart(T: number, dt: number, now: number) {
+    cue(0, 0.3, () => arabianAudio.portal())
+    cue(1, 0.5, () => arabianAudio.takeoff(BURN - 0.5, BREACH - BURN + 0.4))
+    cue(2, LIFT - 0.15, () => { tale.dust = 0 })
+    cue(3, BREACH, () => leave('arabian-nights', 0.35))
+    tale.form *= 1 - damp(6, dt); tale.vortex *= 1 - damp(6, dt); tale.wisp *= 1 - damp(6, dt); tale.glow *= 1 - damp(4, dt)
+
+    parkShip()
+    tale.portal = step(0.3, 1.5, T)
+    rig.settle = 1 - step(0.5, 1.3, T)
+    rig.throttle = 1.5 * step(0.5, 1.15, T) + step(BURN, 3.0, T)
+    const up = 7 * step(LIFT, 2.6, T), u = Math.pow(Math.max(0, (T - BURN) / (BREACH + 0.1 - BURN)), 2.4), w = 1 - u
+    q1.copy(ship.quaternion)
+    ship.position.set(0, 0, 0).addScaledVector(PARKED, w * w).addScaledVector(BEND, 2 * w * u).addScaledVector(OUT, u * u)
+    ship.position.y += up - 7 * u // the climb is folded into the run-in, so she still meets the portal dead centre
+    a.set(0, 0, 0).addScaledVector(PARKED, -w).addScaledVector(BEND, w - u).addScaledVector(OUT, u).normalize() // heading
+    aim(ship.position, b.copy(ship.position).add(a), q2)
+    ship.quaternion.slerpQuaternions(q1, q2, step(1.7, 2.9, T))
+    const sway = step(LIFT, 1.6, T) * (1 - step(2.6, 3.4, T))
+    ship.quaternion.multiply(q1.setFromEuler(e1.set(0.13 * sway, 0, Math.sin(now * 2.3) * 0.035 * sway)))
+    if (T > LIFT - 0.15 && T < 2.5) for (let i = 0; i < 6; i++) {
+      const r = Math.random() * 6.28, d = 2 + Math.random() * 2.5, sp = 8 + Math.random() * 11
+      emit(b.set(PARKED.x + Math.cos(r) * d, FLOOR + 0.1, PARKED.z + Math.sin(r) * d), Math.cos(r) * sp, 1 + Math.random() * 3.5, Math.sin(r) * sp, { life: 0.8 + Math.random(), size: 0.02 + Math.random() * 0.03, color: SAND, glow: 0, gravity: -5 })
+    }
+
+    // camera: watches from the sand, then falls in behind and a little below her
+    const chase = step(2.1, 3.3, T), g = s.near ? step(0, 0.95, T) : T < 0.27 ? 0 : 1
+    b.copy(ship.position).addScaledVector(a, -15); b.y = Math.max(b.y - 2.4, getTerrainHeight(b.x, b.z) + 1)
+    cam.position.lerpVectors(WATCH, b, chase)
+    c.copy(ship.position); c.y += 3.2 * (1 - chase); c.addScaledVector(a, 24 * chase)
+    aim(cam.position, c, cam.quaternion)
+    if (g < 1) { // turned by heading and pitch, never through a roll
+      e1.setFromQuaternion(cam.quaternion)
+      cam.quaternion.setFromEuler(e1.set(THREE.MathUtils.lerp(s.fromPitch, e1.x, g), s.fromYaw + wrapPi(e1.y - s.fromYaw) * g, 0))
+      cam.position.lerpVectors(s.from, WATCH, g)
+    }
+    const shake = 0.022 * step(0.6, 1.3, T) + 0.05 * step(2.6, BREACH, T)
+    cam.position.x += Math.sin(now * 47) * shake; cam.position.y += Math.sin(now * 61 + 1) * shake
+    fov(g < 1 ? cam.fov + (50 - cam.fov) * damp(6, dt) : 50 + 28 * step(2.2, BREACH + 0.15, T))
   }
 
   function fly(dt: number, now: number) {
@@ -394,7 +490,8 @@ export default function Director() {
   const frame = useRef(0)
   function warmUp() {
     const f = frame.current++
-    restLamp(); parkShip()
+    if (s.known) boardCarpet(0); else restLamp()
+    parkShip()
     genie.position.copy(GENIE_AT); carpet.position.copy(HOVER)
     cam.position.copy(EYE).setY(EYE.y + 3)
     cam.quaternion.copy(face(f % 2 ? 0.1 : -0.12, -f * (Math.PI / 4)))

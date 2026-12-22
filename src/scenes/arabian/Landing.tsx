@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import Ship from '../../lab/Ship'
 import { noiseTex, time } from './atmosphere'
-import { PARKED, PORTAL, ship, tale } from './tale'
+import { PARKED, ship, sky, tale } from './tale'
 
 // The tear in the sky the starship falls out of: spiral arms of white gold around a blinding throat.
 function SkyPortal() {
@@ -36,8 +36,6 @@ void main(){
   gl_FragColor = vec4(col * o, al * o);
 }`,
     }))
-    m.position.copy(PORTAL)
-    m.lookAt(-9, 1, 22)
     m.scale.setScalar(92)
     m.renderOrder = 1
     return m
@@ -45,6 +43,8 @@ void main(){
   useFrame(() => {
     const m = mesh.material as THREE.ShaderMaterial
     m.uniforms.uOpen.value = tale.portal
+    mesh.position.copy(sky.at)
+    mesh.lookAt(sky.faces)
     mesh.visible = tale.portal > 0.003 || tale.warm
   })
   useLayoutEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose() }, [mesh])
