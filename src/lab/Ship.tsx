@@ -6,8 +6,10 @@ import { useApp } from '../store/useApp'
 import { LIVERIES } from '../config/shipLiveries'
 import { SHIP } from '../config/shipModel'
 import { applyLivery, liveryUniforms, markings } from './livery'
+import { clipShip, portalClip } from './portalClip'
 import { HOVER, rig } from './rig'
 import { slot, tintSlots, type Slot } from './slotLivery'
+import { PadLight, VtolJets } from './Vtol'
 
 // Any model that fails to load hides itself and raises the on-screen reload notice.
 export class ModelBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
@@ -82,6 +84,7 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 float fbm3(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * n3(p); p = p * 2.07 + 1.7; a *= 0.5; } return v; }`
 const flameVert = /* glsl */ `
 uniform float uTime, uThr, uLen, uCore, uPuff, uStretch; varying float vAlong, vFace, vTheta, vSeed;
+#include <clipping_planes_pars_vertex>
 ${NOISE}
 void main(){
   float along = clamp(position.y + 0.5, 0.0, 1.0);
@@ -102,13 +105,17 @@ void main(){
   vFace = abs(dot(n, normalize(-mv.xyz)));
   vAlong = along; vTheta = th;
   gl_Position = projectionMatrix * mv;
+  vec4 mvPosition = mv;
+  #include <clipping_planes_vertex>
 }`
 // Output runs well past 1: the post chain's ACES curve flattens anything near 1 into milky grey, so the fire is
 // pushed into HDR where it saturates to white and bloom gives it real incandescence.
 const flameFrag = /* glsl */ `
 uniform float uTime, uThr, uCore, uPuff; varying float vAlong, vFace, vTheta, vSeed;
+#include <clipping_planes_pars_fragment>
 ${NOISE}
 void main(){
+  #include <clipping_planes_fragment>
   float along = clamp(vAlong, 0.0, 1.0);
   float thr = min(uThr, 2.6);
   vec3 col; float k;
@@ -133,7 +140,9 @@ void main(){
 // Incandescent glow inside each bell: a hot disc with a brighter lip, breathing at idle, blazing with thrust.
 const bellFrag = /* glsl */ `
 uniform float uTime, uThr; varying vec2 vUv;
+#include <clipping_planes_pars_fragment>
 void main(){
+  #include <clipping_planes_fragment>
   float r = length(vUv - 0.5) * 2.0;
   float disc = smoothstep(1.0, 0.35, r);
   float lip = smoothstep(0.62, 0.85, r) * smoothstep(1.0, 0.88, r);
@@ -141,13 +150,19 @@ void main(){
   float k = (disc + lip * 0.8) * breath * (0.9 + min(uThr, 2.6) * 1.4);
   gl_FragColor = vec4(vec3(3.5) * k, clamp(k, 0.0, 1.0));
 }`
-const bellVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
+const bellVert = /* glsl */ `varying vec2 vUv;
+#include <clipping_planes_pars_vertex>
+void main(){
+  vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
+}`
 
 // Supersonic needle sparks: 1-2 px slivers shot straight back along the thrust axis, gone within 0.15 s.
 const emberVert = /* glsl */ `
 uniform float uTime, uThr;
 attribute vec3 aAnchor; attribute vec3 aRnd; attribute vec2 aCorner;
 varying float vA; varying float vX; varying float vY;
+#include <clipping_planes_pars_vertex>
 void main(){
   float life = fract(aRnd.x + uTime * (6.7 * (0.8 + aRnd.y * 0.4))); // ~0.15 s lifetime
   float alive = step(aRnd.z, clamp((uThr - 0.6) / 1.4, 0.0, 1.0));
@@ -157,10 +172,15 @@ void main(){
   float w = 0.004 + aRnd.y * 0.004;
   if (aRnd.z > 0.5) p.x += aCorner.x * w; else p.y += aCorner.x * w; // half lie flat, half stand up: visible from any side
   vA = alive * (1.0 - life); vX = aCorner.x; vY = aCorner.y * 0.5 + 0.5;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
 }`
 const emberFrag = /* glsl */ `varying float vA; varying float vX; varying float vY;
-void main(){ float a = vA * (1.0 - abs(vX)) * smoothstep(1.0, 0.3, vY) * smoothstep(0.0, 0.2, vY); gl_FragColor = vec4(vec3(3.0) * a, a); }`
+#include <clipping_planes_pars_fragment>
+void main(){
+  #include <clipping_planes_fragment>
+  float a = vA * (1.0 - abs(vX)) * smoothstep(1.0, 0.3, vY) * smoothstep(0.0, 0.2, vY); gl_FragColor = vec4(vec3(3.0) * a, a); }`
 
 function Needles({ nozzles }: { nozzles: [number, number, number][] }) {
   const per = 36
@@ -186,7 +206,7 @@ function Needles({ nozzles }: { nozzles: [number, number, number][] }) {
     g.setAttribute('aCorner', new THREE.BufferAttribute(corner, 2))
     g.setIndex(new THREE.BufferAttribute(idx, 1))
     const m = new THREE.ShaderMaterial({
-      vertexShader: emberVert, fragmentShader: emberFrag, transparent: true, depthWrite: false,
+      vertexShader: emberVert, fragmentShader: emberFrag, clipping: true, transparent: true, depthWrite: false,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 }, uThr: { value: 0 } },
     })
     return [g, m] as const
@@ -237,7 +257,7 @@ function Wakes() {
 }
 
 const flameMat = (core: boolean, len: number) => new THREE.ShaderMaterial({
-  vertexShader: flameVert, fragmentShader: flameFrag, transparent: true, depthWrite: false, fog: false,
+  vertexShader: flameVert, fragmentShader: flameFrag, clipping: true, transparent: true, depthWrite: false, fog: false,
   blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   uniforms: { uTime: { value: 0 }, uThr: { value: 0.12 }, uLen: { value: len }, uCore: { value: core ? 1 : 0 }, uPuff: { value: 0 }, uStretch: { value: 1 } },
 })
@@ -248,8 +268,8 @@ const TUBE = new THREE.CylinderGeometry(1, 1, 1, 28, 48, true)
 const DISC = new THREE.CircleGeometry(1, 40)
 
 // desert: the same ship outside the lab. The caller's group places it, so it hovers at 0 and leaves out the hangar's
-// showcase spotlights and deck glow.
-function Starship({ desert = false }: { desert?: boolean }) {
+// showcase spotlights and deck glow. noise: the era's noise texture, for the belly jets.
+function Starship({ desert = false, noise }: { desert?: boolean; noise?: THREE.Texture }) {
   const ship = useShip()
   const g = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
@@ -263,14 +283,29 @@ function Starship({ desert = false }: { desert?: boolean }) {
   const [keyAim, rimAim] = useMemo(() => [new THREE.Object3D(), new THREE.Object3D()], [])
   const flames = useMemo(() => [flameMat(true, 2.2), flameMat(false, 3.1)], []) // mantle 1.4x the core
   const bell = useMemo(() => new THREE.ShaderMaterial({
-    vertexShader: bellVert, fragmentShader: bellFrag, transparent: true, depthWrite: false, fog: false,
+    vertexShader: bellVert, fragmentShader: bellFrag, clipping: true, transparent: true, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uThr: { value: 0.12 } },
   }), [])
   useLayoutEffect(() => { if (desert) ship.model.traverse((o) => { o.castShadow = o.receiveShadow = true }) }, [ship, desert])
   useLayoutEffect(() => () => { ship.owned.forEach((m) => m.dispose()); flames.forEach((m) => m.dispose()); bell.dispose() }, [ship, flames, bell])
+  const paint = useRef(new Set<THREE.Material>()) // everything the portal can cut
+  const frame = useRef(0)
+  useLayoutEffect(() => {
+    paint.current.clear()
+    g.current!.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) paint.current.add(m) })
+    return () => { portalClip.on = portalClip.gone = false; clipShip([navMat]) } // the lab's ship and the desert's share the light dots
+  }, [ship])
   useFrame((s, dt) => {
     const t = s.clock.elapsedTime
     const o = g.current!
+    if (!desert) { // the lab's portal cuts at its horizon; the first frames compile both versions of each material
+      const warming = frame.current++ < 4
+      portalClip.on = warming || (rig.warp < 0.5 && rig.shipZ < -10)
+      portalClip.plane.normal.set(0, 0, 1)
+      portalClip.plane.constant = warming ? 1e4 : 31.5
+    }
+    body.current!.visible = !portalClip.gone // not the whole ship: hiding its lights would recompile every lit material
+    clipShip(paint.current)
     const idle = 1 - Math.min(1, rig.lift) // micro-hover settles as the ship climbs
     const alive = 1 - rig.settle
     const inertia = (Math.sin(t * 1.3) * 0.05 + Math.sin(t * 3.1) * 0.015 * rig.lift) * alive
@@ -322,7 +357,7 @@ function Starship({ desert = false }: { desert?: boolean }) {
     const thr = rig.throttle + rig.puff * 1.5
     const flicker = 0.85 + 0.15 * Math.sin(t * 194.8) * Math.sin(t * 106.8) // 31 Hz x 17 Hz thrust flicker on the pad
     rear.current!.intensity = (4 + thr * 45 * breath * flicker) * alive * SHIP.wash
-    under.current!.intensity = (2 + thr * 24 * breath * flicker) * alive // white-silver wash on the deck at lift-off
+    under.current!.intensity = (2 + thr * 24 * breath * flicker) * alive + (desert ? 0 : rig.vtol * 16 * flicker) // white-silver wash on the deck at lift-off
     if (!pool.current) return
     pool.current.visible = rig.warp < 0.5
     pool.current.position.set(0, 0.36 - (HOVER + rig.lift), 0)
@@ -330,8 +365,11 @@ function Starship({ desert = false }: { desert?: boolean }) {
   })
   const { dims } = ship
   return (
+    <>
+    {!desert && <PadLight />}
     <group ref={g}>
       <group ref={body}>
+        <VtolJets noise={noise} />
         <primitive object={ship.model} />
         {ship.marks.map((m, i) => <primitive key={i} object={m} />)}
         {/* aerospace position lights: wingtips and dorsal, tiny optical points */}
@@ -365,6 +403,7 @@ function Starship({ desert = false }: { desert?: boolean }) {
         <meshBasicMaterial color="#ffffff" transparent depthWrite={false} blending={THREE.AdditiveBlending} alphaMap={poolTex} fog={false} />
       </mesh>}
     </group>
+    </>
   )
 }
 
@@ -380,10 +419,10 @@ const poolTex = (() => {
   return new THREE.CanvasTexture(cv)
 })()
 
-export default function Ship({ desert }: { desert?: boolean }) {
+export default function Ship({ desert, noise }: { desert?: boolean; noise?: THREE.Texture }) {
   return (
     <ModelBoundary name={SHIP.url}>
-      <Starship desert={desert} />
+      <Starship desert={desert} noise={noise} />
     </ModelBoundary>
   )
 }

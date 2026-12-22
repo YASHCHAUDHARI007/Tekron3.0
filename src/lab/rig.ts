@@ -18,6 +18,7 @@ const IDLE = {
   shipX: 0, // sideways swing of the landing turn
   shipZ: 0, // travel down the runway toward the portal
   throttle: 0.15, // thruster flame: 0.15 idle pilot glow, ~1 lift-off, 1.8-2.5 full burn
+  vtol: 0, // belly jets that carry the ship off the ground and back down to it, 0..1
   puff: 0, // brake shock-puff at the nozzles 0..1
   stretch: 1, // relativistic stretch along the travel axis
   pinch: 1, // transverse squeeze
@@ -32,6 +33,7 @@ const IDLE = {
   era: 0,
 }
 export const rig = { ...IDLE }
+export const setVtolIntensity = (k: number) => { rig.vtol = Math.min(1, Math.max(0, k)) }
 export const resetRig = () => Object.assign(rig, IDLE)
 // The ship back on its pad after an era borrowed the rig; the lab camera's own zoom is left to whoever is tweening it.
 export const parkRig = () => { const { zoom, fov } = rig; Object.assign(rig, IDLE, { zoom, fov }) }
