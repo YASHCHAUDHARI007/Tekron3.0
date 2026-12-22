@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { travelAudio } from '../audio/travelAudio'
 import { sfx } from '../lib/sound'
 import type { EraId } from '../lib/eras'
 import { LIVERY_KEY, savedLivery, type LiveryId } from '../config/shipLiveries'
@@ -41,6 +42,7 @@ export const useApp = create<State>()((set, get) => ({
   toggleSound: () => {
     const sound = !get().sound
     sfx.enable(sound)
+    travelAudio.setEnabled(sound)
     set({ sound })
   },
 }))

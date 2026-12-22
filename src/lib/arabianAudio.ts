@@ -155,11 +155,6 @@ function sweep(t: number, secs: number, from: number, to: number, peak: number, 
   s.stop(t + secs + 0.05)
 }
 
-function dum(t: number, v: number, to: AudioNode) {
-  tone('sine', 125, t, 0.42, v, 0.004, to, 52)
-  sweep(t, 0.07, 500, 180, v * 0.35, to, 'lowpass')
-}
-
 function startScore() {
   if (score || !enabled || !wanted) return
   const c = context(), t = c.currentTime
@@ -220,7 +215,7 @@ export const arabianAudio = {
     if (on === enabled) return
     enabled = on
     if (on) startScore()
-    else teardown(0.25)
+    else teardown(0.04)
   },
   // 0..1, safe to call every frame
   flightWind(level: number) {
@@ -229,29 +224,6 @@ export const arabianAudio = {
     if (Math.abs(v - gustLevel) < 0.02) return
     gustLevel = v
     score.gust.gain.setTargetAtTime(v * v * 0.22, ctx.currentTime, 0.15)
-  },
-  portal() {
-    if (!enabled) return
-    const t = context().currentTime, o = out(0.8, 0.6)
-    sweep(t, 2.4, 200, 4200, 0.22, o)
-    ;[62, 69, 74, 78, 81].forEach((m, i) => tone('sine', hz(m), t + i * 0.12, 2.6, 0.05, 0.9, o, hz(m) * 1.01))
-  },
-  landing(secs: number) {
-    if (!enabled) return
-    const t = context().currentTime, o = out(0.8, 0.3), d = Math.max(0.6, secs)
-    sweep(t, d, 130, 480, 0.4, o, 'lowpass')
-    tone('sine', 130, t, d, 0.16, d * 0.3, o, 45)
-    dum(t + d, 0.6, o)
-    sweep(t + d, 1.4, 900, 240, 0.25, o, 'lowpass') // sand settling
-  },
-  // engines light, lift the ship off the sand, then burn away into the sky
-  takeoff(lift: number, burn: number) {
-    if (!enabled) return
-    const t = context().currentTime, o = out(0.9, 0.3)
-    sweep(t, lift + 0.6, 90, 700, 0.42, o, 'lowpass')
-    tone('sine', 42, t, lift + burn, 0.22, lift, o, 150)
-    sweep(t + 0.25, 1.8, 2600, 420, 0.2, o) // sand blown clear
-    sweep(t + lift, burn, 260, 3800, 0.45, o)
   },
   sandBrush() {
     if (!enabled) return
