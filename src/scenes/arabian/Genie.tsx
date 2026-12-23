@@ -25,6 +25,12 @@ const CHAT: Guide = {
     if (/\bteleport\b/i.test(q)) return ARABIAN_EVENTS.map((e) => ({ label: e.palace, run: () => { actions.teleport(e.id); close() } }))
     return null
   },
+  voyage: {
+    launch: (place) => `As you wish. The starship will carry you to the ${place}.`,
+    choose: 'As you wish. Back to the lab, where you may choose your era.',
+    home: 'As you wish. The starship will carry you home to the Time Lab.',
+    here: (place) => `You already stand in the ${place}, traveller.`,
+  },
   cancelled: 'As you wish. Ask me anything about this era or Tekron 3.0.',
   back: 'BACK TO THE CARPET',
 }

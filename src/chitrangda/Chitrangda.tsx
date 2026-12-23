@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion, type TargetAndTransition } from 'framer-motion'
+import { AnimatePresence, motion, useIsPresent, type TargetAndTransition } from 'framer-motion'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GREETING, QUICK_PROMPTS } from './knowledge'
 import { reducedMotion } from '../lab/rig'
@@ -8,6 +8,8 @@ import { setFaviconState } from '../lib/favicon'
 import { askChitrangda, type ChatMessage } from './service'
 import { useApp, type ChatMode } from '../store/useApp'
 import { zoom } from '../lab/cinematic'
+import { isHere, placeName, travel } from '../lab/travel'
+import { parseChatNavigationIntent } from '../utils/chatNavigationIntent'
 import { useAuth } from '../services/AuthContext'
 import { AVATARS, EMAIL_RE, MIN_PASSWORD, USERNAME_RE, emailTaken, firstName, normUsername, usernameTaken, type NewUser, type PublicUser } from '../services/authService'
 
@@ -71,6 +73,7 @@ export type Guide = {
   greeted?: () => void
   ask: (query: string, history: ChatMessage[]) => Promise<string>
   command?: (query: string) => Action[] | 'done' | null // a request to do something: buttons to offer with the answer, or carried out
+  voyage: { launch: (place: string) => string; choose: string; home: string; here: (place: string) => string } // said before a trip asked for in the chat
   cancelled: string
   back?: string // label of the button that closes the console after login; EXPLORE EVENTS without it
   cta?: Action // always on screen
@@ -81,6 +84,12 @@ const CHITRANGDA: Guide = {
   name: 'CHITRANGDA', person: 'Chitrangda', figure: { src: FIGURE, width: 512, height: 535, mouths: MOUTHS },
   placeholder: 'Ask about eras, events, registration…', prompts: QUICK_PROMPTS, ask: askChitrangda,
   greet: (user) => (user ? `Welcome back, ${firstName(user)}! How can I help you navigate Tekron 3.0 today?` : GREETING),
+  voyage: {
+    launch: (place) => `Course set for the ${place}. Hold on.`,
+    choose: 'Opening the era select. Pick your destination.',
+    home: 'Taking you back to the Time Lab.',
+    here: (place) => `You're already in the ${place}.`,
+  },
   cancelled: 'No problem. Ask me anything about Tekron 3.0.',
 }
 
@@ -107,6 +116,9 @@ export function Stage({ onClose, guide = CHITRANGDA }: { onClose: () => void; gu
   const thread = useRef<ChatMessage[]>([]) // full messages; the log may hold a half-typed reply
   const talking = useRef<Promise<void>>(Promise.resolve())
   const alive = useRef(true)
+  const request = useRef(0) // a newer question, an account flow or closing the console calls off a trip not yet begun
+  const present = useIsPresent()
+  useEffect(() => { if (!present) request.current++ }, [present])
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [log, busy])
 
@@ -158,6 +170,7 @@ export function Stage({ onClose, guide = CHITRANGDA }: { onClose: () => void; gu
 
   // Starts an account flow; her first question follows whatever is already on screen.
   async function start(m: Exclude<ChatMode, 'chat'>) {
+    request.current++
     if (speaking) { skip.current = true; await talking.current }
     setActions([])
     setReveal(false)
@@ -228,6 +241,15 @@ export function Stage({ onClose, guide = CHITRANGDA }: { onClose: () => void; gu
       thread.current = [...thread.current, { role: 'user', content: q }]
       setDraft('')
       return start(/^(log ?in|sign ?in)$/i.test(q) ? 'login' : 'register')
+    }
+    const mine = ++request.current
+    // never while an account flow is running (returned above) or about to start
+    const trip = useApp.getState().chatMode === 'chat' ? parseChatNavigationIntent(q) : null
+    if (trip) {
+      const here = isHere(trip), { voyage } = guide
+      await turn(q, async () => (here ? voyage.here(placeName(trip)) : trip.type === 'LAUNCH_ERA' ? voyage.launch(placeName(trip)) : trip.type === 'CHOOSE_ERA' ? voyage.choose : voyage.home))
+      if (!here && alive.current && mine === request.current) travel(trip)
+      return
     }
     const offer = guide.command?.(q)
     if (offer === 'done') return
