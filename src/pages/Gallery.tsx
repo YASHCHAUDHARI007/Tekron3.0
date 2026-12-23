@@ -43,7 +43,7 @@ export default function Gallery() {
           {list.map((p, i) => {
             const [c, r] = (SPANS[list.length] ?? SPANS[6])[i % 6]
             return (
-              <button key={p.src} type="button" className="pg-card gal-shot" aria-label={`View photo: ${p.caption}`}
+              <button key={`${cat}-${p.src}`} type="button" className="pg-card gal-shot" aria-label={`View photo: ${p.caption}`}
                 style={{ '--c': c, '--r': r, '--ar': `${p.w} / ${p.h}` } as CSSProperties} onClick={() => setAt(i)}>
                 <span className="gal-frame">
                   <LoadImg src={p.src} alt={p.caption} width={p.w} height={p.h} loading="lazy" />

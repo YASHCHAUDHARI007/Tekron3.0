@@ -5,10 +5,13 @@ import App from './App'
 import { AuthProvider } from './services/AuthContext'
 import './index.css'
 import './styles/hud-buttons.css'
+import './styles/motion.css'
 import { useApp } from './store/useApp'
 import { setFaviconState, startAnimatedFavicon } from './lib/favicon'
+import { trackPointer } from './lib/pointer'
 
 startAnimatedFavicon()
+trackPointer()
 // the tab icon follows the hull colour and the warp cutscene
 const syncFavicon = ({ livery, phase }: ReturnType<typeof useApp.getState>) => setFaviconState({ hull: livery, warp: phase === 'warp' })
 syncFavicon(useApp.getState())
