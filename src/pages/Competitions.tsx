@@ -37,7 +37,7 @@ export default function Competitions() {
 
       <section aria-live="polite" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((c) => (
-          <button key={c.id} type="button" className="pg-card comp-card" onClick={() => setParams({ c: c.id })}>
+          <button key={`${cat}-${c.id}`} type="button" className="pg-card comp-card" onClick={() => setParams({ c: c.id })}>
             <span className="flex items-center justify-between gap-3">
               <span className="pg-badge">{c.category}</span>
               <span className="pg-muted text-xs">{c.mode}</span>

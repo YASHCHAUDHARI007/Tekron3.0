@@ -1,0 +1,195 @@
+/* Motion layer: how every control and page answers the visitor. Looks live in hud-buttons.css; movement lives here.
+   Only translate / scale / rotate / opacity / clip-path move, never layout. Growth instead of lift on hover: an element
+   that slides out from under the pointer flickers at its edge. --mx / --my / --tx / --ty come from lib/pointer.ts. */
+@media (prefers-reduced-motion: no-preference) {
+  :root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --glide: cubic-bezier(0.16, 1, 0.3, 1); }
+
+  @keyframes rise { from { opacity: 0; translate: 0 34px; } }
+  @keyframes deal-in { from { opacity: 0; translate: 0 90px; scale: 0.88; } }
+  @keyframes from-left { from { opacity: 0; translate: -120px 0; } }
+  @keyframes from-right { from { opacity: 0; translate: 120px 0; } }
+  @keyframes wipe-in { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
+  @keyframes draw-x { from { scale: 0 1; } }
+  @keyframes key-pop { 0% { scale: 0.84; } 45% { scale: 1.14; } }
+
+  /* Every key: springs under the pointer, sinks when pressed */
+  :where(.btn, .icon-btn, .plate, .launch, .era, .chip, .chit-send, .chit-eye, .chit-close, .avatar-card, .pg-card, .pg-tab):where(button:not(:disabled), a) {
+    transition: --edge 260ms var(--glide), color 260ms var(--glide), scale 380ms var(--spring), translate 420ms var(--glide);
+    &:active { scale: 0.9; transition-duration: 90ms; }
+    &:hover::after { animation: hw-glaze 700ms var(--glide); }
+  }
+  @media (hover: hover) {
+    :where(.btn, .launch, .chip, .chit-send, .avatar-card, .pg-tab):where(button:not(:disabled), a):hover:not(:active) { scale: 1.08; }
+    :where(.icon-btn, .chit-eye, .chit-close):where(button):hover:not(:active) { scale: 1.18; }
+    :where(.era, .pg-card):where(button, a):hover:not(:active) { scale: 1.045; z-index: 1; }
+    /* magnetic: the key is pulled towards the pointer, so it never slides out from under it */
+    :where(.btn, .icon-btn, .launch, .pg-tab, .chit-send):where(button:not(:disabled), a):hover { translate: calc(var(--tx, 0) * 7px) calc(var(--ty, 0) * 5px); }
+    /* full-width keys sit in clipped panels: no room to roam */
+    :is(.ar-register, .chit-cta):hover:not(:active) { scale: 1.03; translate: none; }
+  }
+
+  /* Light wipes across the face from the leading edge and pools under the pointer */
+  :where(.btn, .icon-btn, .launch, .era, .chit-send, .chit-eye, .chit-close, .avatar-card, .pg-card, .pg-tab, .chip-act):where(button:not(:disabled), a) {
+    &::before { inset: 0; width: auto; scale: 1; clip-path: inset(0 100% 0 0); transition: clip-path 460ms var(--glide);
+      background: linear-gradient(#fff, #fff) 0 0 / 2px 100% no-repeat, radial-gradient(circle 190px at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.08)); }
+    &:is(:hover, :focus-visible)::before { clip-path: inset(0); }
+  }
+  :where(.btn-solid, .chit-send, .chip-act:first-child):where(button:not(:disabled), a)::before {
+    background: radial-gradient(circle 120px at var(--mx, 50%) var(--my, 50%), rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0.08)); }
+
+  /* Cards carry small grey text: a softer light, and the greys brighten with it to keep their contrast */
+  :is(.era, .pg-card):is(button, a)::before { background: linear-gradient(#fff, #fff) 0 0 / 2px 100% no-repeat, radial-gradient(circle 260px at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05)); }
+  :is(.pg-muted, .era-blurb, .comp-summary, .comp-meta, .comp-prize small) { transition: color 260ms; }
+  :is(.era, .pg-tab, .comp-card):is(:hover, :focus-visible) :is(.pg-muted, .era-blurb, .comp-summary, .comp-meta, .comp-prize small) { color: #dfe4eb; }
+
+  /* Reading cards have nothing to press: they only catch the light */
+  .pg-card:not(button)::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 400ms;
+    background: radial-gradient(circle 300px at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.2), transparent); }
+  .pg-card:not(button) { transition: --edge 400ms; }
+  .pg-card:not(button):hover { --edge: rgba(255, 255, 255, 0.5); }
+  .pg-card:not(button):hover::before { opacity: 1; }
+
+  /* Cards that open something tilt towards the pointer. Not .era: its transform belongs to framer-motion */
+  :is(.comp-card, .gal-shot) { transition: --edge 260ms var(--glide), scale 380ms var(--spring), transform 300ms ease-out; }
+  @media (hover: hover) {
+    :is(.comp-card, .gal-shot):hover { transform: perspective(900px) rotateX(calc(var(--ty, 0) * -10deg)) rotateY(calc(var(--tx, 0) * 10deg)); }
+  }
+  .comp-card :is(.comp-title, .comp-prize) { transition: translate 420ms var(--glide); }
+  .comp-card:is(:hover, :focus-visible) .comp-title { translate: 12px 0; }
+  .comp-card:is(:hover, :focus-visible) .comp-prize { translate: 12px 0; transition-delay: 50ms; }
+
+  /* Icons and arrows */
+  :is(.btn, .icon-btn, .chit-close) :is(svg, span[aria-hidden]) { transition: translate 320ms var(--spring), rotate 420ms var(--spring), scale 320ms var(--spring); }
+  .btn:hover > span[aria-hidden] { translate: -5px 0; }
+  .btn[aria-label='Next photo']:hover > span[aria-hidden] { translate: 5px 0; }
+  .icon-btn:hover svg { scale: 1.25; }
+  :is(.comp-close, .gal-close, .profile-close, .chit-close):hover svg { rotate: 180deg; }
+  .icon-btn[aria-pressed='true'] path:last-child { animation: node 1.6s ease-in-out infinite; }
+  .pg-menu path { transform-origin: 9px 9px; transition: translate 320ms var(--glide), rotate 320ms var(--glide), opacity 200ms; }
+
+  /* Time Lab rails: plates slide in from the flanks once the startup loader lets go, then lean out when hovered */
+  nav:not([inert]) .rail-l li { animation: from-left 800ms var(--glide) backwards; }
+  nav:not([inert]) .rail-r li { animation: from-right 800ms var(--glide) backwards; }
+  nav:not([inert]) .rail li:nth-child(1) { animation-delay: 120ms; }
+  nav:not([inert]) .rail li:nth-child(2) { animation-delay: 210ms; }
+  nav:not([inert]) .rail li:nth-child(3) { animation-delay: 300ms; }
+  nav:not([inert]) .launch { animation: rise 800ms var(--glide) 420ms backwards; }
+  main:has(> .preloader:not([data-out])) :is(.rail li, .launch) { animation-play-state: paused; }
+  .plate .dial { transition: rotate 900ms var(--glide); }
+  .plate:is(:hover, :focus-visible) .dial { rotate: 360deg; }
+  .plate-text { transition: translate 420ms var(--glide); }
+  .plate-l:is(:hover, :focus-visible) .plate-text { translate: 8px 0; }
+  .plate-r:is(:hover, :focus-visible) .plate-text { translate: -8px 0; }
+  .plate-index { transition: color 260ms, scale 380ms var(--spring); }
+  .plate:is(:hover, :focus-visible) .plate-index { color: #fff; scale: 1.6; }
+  /* read from the li, which stays put, so the moving plate cannot slip out from under the pointer */
+  @media (hover: hover) { .rail-l li:hover .plate { translate: 20px 0; scale: 1.05; } .rail-r li:hover .plate { translate: -20px 0; scale: 1.05; } }
+  .launch:is(:hover, :focus-visible) .dial { rotate: -180deg; }
+
+  /* At rest the hub stays alive: a glint runs down the rails, EVENTS breathes */
+  .plate::after { animation: chassis-sheen 7s ease-in-out infinite 3s; }
+  .rail li:nth-child(2) .plate::after { animation-delay: 3.35s; }
+  .rail li:nth-child(3) .plate::after { animation-delay: 3.7s; }
+  .rail .plate:hover::after { animation: hw-glaze 700ms var(--glide); }
+  nav:not([inert]) .launch:not(:hover, :active) { animation: rise 800ms var(--glide) 420ms backwards, launch-breathe 3.2s ease-in-out 1.6s infinite; }
+  @keyframes launch-breathe { 50% { scale: 1.035; } }
+
+  /* Era cards */
+  .era :is(.era-year, .era-key) { transition: translate 460ms var(--glide), text-shadow 460ms, background 260ms, color 260ms; }
+  .era:is(:hover, :focus-visible) .era-year { translate: 14px 0; text-shadow: 0 0 34px rgba(255, 255, 255, 0.85); }
+  .era:is(:hover, :focus-visible) .era-key { background: #fff; color: #05060a; }
+
+  /* Top consoles: login, hull lamps, avatars */
+  .auth-cap button::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #fff; scale: 0 1; transition: scale 380ms var(--glide); }
+  .auth-cap button:is(:hover, :focus-visible)::before { scale: 1; }
+  .auth-cap button:hover::after { animation-duration: 700ms; }
+  .livery-swatch i { transition: outline-color 200ms ease, scale 380ms var(--spring); }
+  .livery-swatch:hover i { scale: 1.4; }
+  .livery-swatch:active i { scale: 0.9; }
+  .avatar-btn { transition: border-color 0.2s, box-shadow 0.2s, scale 380ms var(--spring); }
+  .avatar-btn:hover { scale: 1.15; }
+  .chit-fab:hover { transform: scale(1.15); }
+  :is(.avatar-btn, .chit-fab):active { scale: 0.92; }
+
+  /* Tabs, links and fields */
+  .pg-tab[aria-selected='true'] { animation: key-pop 420ms var(--glide); }
+  .pg-link { transition: color 200ms, translate 320ms var(--glide); }
+  .pg-link::after { transition-duration: 420ms; }
+  .pg-link:hover::after { transform: scaleX(1); }
+  .pg-link[aria-current='page']::after { animation: draw-x 600ms var(--glide) 120ms backwards; }
+  .pg-link-n { transition: color 200ms, translate 320ms var(--spring); }
+  .pg-link:hover .pg-link-n { color: #fff; translate: 0 -3px; }
+  .pg-emblem img { transition: rotate 900ms var(--glide); }
+  .pg-brand:hover .pg-emblem img { rotate: 360deg; }
+  .pg-drawer { animation: from-top 360ms var(--glide); }
+  @keyframes from-top { from { opacity: 0; translate: 0 -14px; } }
+  .pg-drawer-link { transition: background 200ms, padding 320ms var(--glide); animation: from-left 480ms var(--glide) backwards; }
+  .pg-drawer-link:nth-child(2) { animation-delay: 40ms; } .pg-drawer-link:nth-child(3) { animation-delay: 80ms; }
+  .pg-drawer-link:nth-child(4) { animation-delay: 120ms; } .pg-drawer-link:nth-child(5) { animation-delay: 160ms; }
+  .pg-drawer-link:nth-child(6) { animation-delay: 200ms; }
+  .pg-drawer-link:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.06); }
+  :is(.pg-input, .chit-form input) { transition: border-color 240ms, box-shadow 320ms, background 320ms; }
+  :is(.pg-input, .chit-form input):hover { border-color: rgba(255, 255, 255, 0.4); }
+  :is(.pg-input, .chit-form input):focus { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08), 0 0 26px rgba(255, 255, 255, 0.1); }
+
+  /* Arriving on a page: a scan line sweeps the screen */
+  .pg::after { content: ''; position: fixed; z-index: 6; left: 0; right: 0; top: 0; height: 160px; pointer-events: none; opacity: 0;
+    background: linear-gradient(0deg, #fff 0 2px, rgba(255, 255, 255, 0.16) 2px, transparent); animation: pg-scan 1100ms cubic-bezier(0.5, 0, 0.2, 1); }
+  @keyframes pg-scan { from { translate: 0 -160px; opacity: 0.9; } 70% { opacity: 0.7; } to { translate: 0 100vh; opacity: 0; } }
+
+  /* Every press sends a ring out from the pointer (spawned by lib/pointer.ts) */
+  .shock { position: fixed; z-index: 99998; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 999px; border: 2px solid #fff; pointer-events: none;
+    box-shadow: 0 0 24px rgba(255, 255, 255, 0.5), inset 0 0 24px rgba(255, 255, 255, 0.35); animation: shock 560ms var(--glide) both; }
+  @keyframes shock { from { scale: 0.05; opacity: 1; } to { scale: 1; opacity: 0; } }
+
+  /* Page hero: the title is wiped on, its rule draws out underneath */
+  .pg-eyebrow { animation: from-left 700ms var(--glide) backwards; }
+  .pg-hero .pg-title { animation: wipe-in 1000ms var(--glide) 100ms backwards; }
+  .pg-brief { animation: rise 800ms var(--glide) 260ms backwards; }
+  .pg-hero::after { transform-origin: 0 50%; animation: draw-x 1200ms var(--glide) 340ms backwards; }
+
+  /* Scroll reveals: marked by useReveal in SubPageLayout */
+  [data-reveal=''] { opacity: 0; }
+  [data-reveal='in'] { animation: deal-in 950ms var(--glide) calc(var(--i, 0) * 90ms) backwards; }
+
+  /* Logo plates and people */
+  :is(.spon-plate, .hosp-stalls li, .about-logos span) img { transition: scale 480ms var(--spring), opacity 320ms; }
+  :is(.spon-tile, .hosp-stalls li, .about-logos span):hover img { scale: 1.16; }
+  .pg-portrait { transition: filter 500ms ease, scale 700ms var(--glide), opacity 320ms; }
+  .about-person .ld { overflow: hidden; }
+  .about-person:hover .pg-portrait { scale: 1.12; }
+
+  /* Questions unfold (browsers without ::details-content just open them) */
+  .hosp-faq { interpolate-size: allow-keywords; }
+  .hosp-faq::details-content { height: 0; overflow: clip; opacity: 0; transition: height 420ms var(--glide), opacity 320ms, content-visibility 420ms allow-discrete; }
+  .hosp-faq[open]::details-content { height: auto; opacity: 1; }
+  .hosp-faq summary { transition: background 260ms; }
+  .hosp-faq summary::after { transition: rotate 420ms var(--spring); }
+  .hosp-faq[open] summary::after { rotate: 180deg; }
+
+  /* Dialogs: the panel lands, then its contents follow */
+  .pg-dialog[open] { animation: dialog-in 520ms var(--glide); }
+  .pg-dialog[open]::backdrop { animation: fade-in 360ms ease; }
+  @keyframes dialog-in { from { opacity: 0; translate: 0 80px; scale: 0.86; } }
+  :is(.comp-dossier, .profile-body) > :not(button) { animation: rise 560ms var(--glide) 120ms backwards; }
+  :is(.comp-dossier, .profile-body) > :nth-child(3) { animation-delay: 170ms; }
+  :is(.comp-dossier, .profile-body) > :nth-child(4) { animation-delay: 220ms; }
+  :is(.comp-dossier, .profile-body) > :nth-child(n + 5) { animation-delay: 270ms; }
+
+  /* Chat console, shared by Chitrangda and the Genie */
+  .msg-me { animation: from-right 420ms var(--glide); }
+  .msg-bot { animation: from-left 420ms var(--glide); }
+  .chips .chip { animation: rise 460ms var(--glide) backwards; }
+  .chips .chip:nth-child(2) { animation-delay: 60ms; } .chips .chip:nth-child(3) { animation-delay: 120ms; }
+  .chips .chip:nth-child(4) { animation-delay: 180ms; } .chips .chip:nth-child(n + 5) { animation-delay: 240ms; }
+
+  /* Placeholder eras */
+  .ep-copy > * { animation: rise 900ms var(--glide) 200ms backwards; }
+  .ep-copy > :nth-child(2) { animation-delay: 320ms; } .ep-copy > :nth-child(3) { animation-delay: 440ms; } .ep-copy > :nth-child(4) { animation-delay: 560ms; }
+}
+
+/* The menu key's bars fold into a cross; without motion they simply swap */
+.pg-menu path { transform-origin: 9px 9px; }
+.pg-menu[aria-expanded='true'] path:nth-child(1) { translate: 0 4px; rotate: 45deg; }
+.pg-menu[aria-expanded='true'] path:nth-child(2) { opacity: 0; }
+.pg-menu[aria-expanded='true'] path:nth-child(3) { translate: 0 -4px; rotate: -45deg; }

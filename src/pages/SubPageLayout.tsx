@@ -1,20 +1,44 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import AuthButton from '../ui/AuthButton'
 import SoundButton from '../ui/SoundButton'
 import { MODULES } from './modules'
 import '../styles/pages.css'
 
+const REVEAL = '.pg-h2, .pg-card, .pg-tabs, .about-intro, .contact-general, .contact-form, .contact-map, .hosp-stalls li, .hosp-steps li, .hosp-travel tbody tr'
+
+// Page blocks rise into place as they scroll into view, one after another. Runs on every render because filters mount new
+// cards; blocks already marked are left alone.
+function useReveal() {
+  const root = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const fresh = [...root.current!.querySelectorAll<HTMLElement>(REVEAL)].filter((el) => el.dataset.reveal === undefined)
+    if (!fresh.length) return
+    const io = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting).forEach(({ target }, i) => {
+        const el = target as HTMLElement
+        el.style.setProperty('--i', String(Math.min(i, 8)))
+        el.dataset.reveal = 'in'
+        io.unobserve(el)
+      })
+    }, { root: root.current, rootMargin: '0px 0px -6% 0px' })
+    fresh.forEach((el) => { el.dataset.reveal = ''; io.observe(el) })
+  })
+  return root
+}
+
 // Shell for the six module pages: sticky console bar, page hero, body. The 3D lab waits, paused, underneath.
 export default function SubPageLayout({ path, eyebrow, title, brief, children }: {
   path: string; eyebrow: string; title: string; brief: string; children: ReactNode
 }) {
   const [menu, setMenu] = useState(false)
+  const root = useReveal()
   const n = MODULES.find((m) => m.path === path)!.n
   useEffect(() => { document.title = `${title} · Tekron 3.0` }, [title])
 
   return (
-    <div className="pg" id="page-top">
+    <div ref={root} className="pg" id="page-top">
       <div className="pg-bg" aria-hidden />
       <header className="pg-bar">
         <div className="pg-bar-l">
@@ -33,7 +57,7 @@ export default function SubPageLayout({ path, eyebrow, title, brief, children }:
           <AuthButton />
           <SoundButton />
           <button type="button" className="icon-btn pg-menu" aria-expanded={menu} aria-controls="pg-drawer" aria-label="Modules menu" onClick={() => setMenu(!menu)}>
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><path d={menu ? 'M4 4l10 10M14 4L4 14' : 'M2 5h14M2 9h14M2 13h14'} stroke="currentColor" strokeWidth="1.6" /></svg>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><g stroke="currentColor" strokeWidth="1.6"><path d="M2 5h14" /><path d="M2 9h14" /><path d="M2 13h14" /></g></svg>
           </button>
         </div>
       </header>
